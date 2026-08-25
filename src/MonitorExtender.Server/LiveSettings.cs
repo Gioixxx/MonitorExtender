@@ -34,6 +34,13 @@ public sealed class LiveSettings
     /// </summary>
     public bool PreferGdi { get; private set; }
 
+    /// <summary>
+    /// DeviceName del monitor da catturare (es. "\\.\DISPLAY2"), null = primario. Come gli altri
+    /// campi, non persiste tra riavvii: si sceglie sempre da un menu costruito al momento
+    /// (vedi TrayIcon), quindi non c'e' uno snapshot vecchio da tenere valido.
+    /// </summary>
+    public string? TargetMonitorKey { get; private set; }
+
     /// <summary>Cambia a ogni modifica: il ciclo di cattura lo confronta per sapere se ricostruirsi.</summary>
     public int Version => Volatile.Read(ref _version);
 
@@ -41,11 +48,16 @@ public sealed class LiveSettings
 
     public Snapshot Read()
     {
-        lock (_lock) return new Snapshot(Scale, Fps, Quality, PreferGdi, Version);
+        lock (_lock) return new Snapshot(Scale, Fps, Quality, PreferGdi, TargetMonitorKey, Version);
     }
 
-    /// <summary>Applica i valori indicati (null = invariato). Restituisce true se qualcosa e' cambiato.</summary>
-    public bool Apply(int? scale, int? fps, int? quality, bool? preferGdi = null)
+    /// <summary>
+    /// Applica i valori indicati (null = invariato). targetMonitorKey segue la stessa regola,
+    /// quindi per tornare al primario serve clearTargetMonitor=true: un string? da solo non
+    /// distinguerebbe "non toccare" da "riporta a null".
+    /// </summary>
+    public bool Apply(int? scale, int? fps, int? quality, bool? preferGdi = null,
+        string? targetMonitorKey = null, bool clearTargetMonitor = false)
     {
         lock (_lock)
         {
@@ -53,23 +65,27 @@ public sealed class LiveSettings
             var newFps = fps.HasValue ? Math.Clamp(fps.Value, 1, 60) : Fps;
             var newQuality = quality.HasValue ? Math.Clamp(quality.Value, 1, 100) : Quality;
             var newPreferGdi = preferGdi ?? PreferGdi;
+            var newTargetMonitorKey = clearTargetMonitor ? null : targetMonitorKey ?? TargetMonitorKey;
 
-            if (newScale == Scale && newFps == Fps && newQuality == Quality && newPreferGdi == PreferGdi)
+            if (newScale == Scale && newFps == Fps && newQuality == Quality && newPreferGdi == PreferGdi
+                && newTargetMonitorKey == TargetMonitorKey)
                 return false;
 
             Scale = newScale;
             Fps = newFps;
             Quality = newQuality;
             PreferGdi = newPreferGdi;
+            TargetMonitorKey = newTargetMonitorKey;
             Interlocked.Increment(ref _version);
             return true;
         }
     }
 
     public override string ToString() =>
-        $"scale={Scale}p fps={Fps} quality={Quality}{(PreferGdi ? " gdi" : "")}";
+        $"scale={Scale}p fps={Fps} quality={Quality}{(PreferGdi ? " gdi" : "")}" +
+        (TargetMonitorKey == null ? "" : $" monitor={TargetMonitorKey}");
 
-    public readonly record struct Snapshot(int Scale, int Fps, int Quality, bool PreferGdi, int Version)
+    public readonly record struct Snapshot(int Scale, int Fps, int Quality, bool PreferGdi, string? TargetMonitorKey, int Version)
     {
         public int FrameIntervalMs => Math.Max(1, 1000 / Fps);
     }

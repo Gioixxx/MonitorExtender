@@ -13,7 +13,13 @@ namespace MonitorExtender.Server;
 [SupportedOSPlatform("windows")]
 internal static class CursorOverlay
 {
-    public static void Draw(Graphics graphics)
+    /// <summary>
+    /// offsetX/offsetY sono l'angolo del monitor catturato in coordinate del desktop virtuale
+    /// (vedi IScreenSource.OffsetX/Y): GetCursorInfo riporta sempre coordinate del desktop
+    /// intero, quindi vanno sottratte per finire nello spazio locale del bitmap catturato.
+    /// Zero per il primario, dove desktop virtuale e bitmap catturato coincidono.
+    /// </summary>
+    public static void Draw(Graphics graphics, int offsetX = 0, int offsetY = 0)
     {
         var cursor = new CursorInfo { cbSize = Marshal.SizeOf<CursorInfo>() };
         if (!GetCursorInfo(out cursor) || cursor.flags != CursorShowing) return;
@@ -23,8 +29,8 @@ internal static class CursorOverlay
         {
             // GetCursorInfo da' l'angolo dell'icona, non il punto cliccabile: va corretto con
             // l'hotspot, altrimenti il cursore disegnato risulta spostato rispetto al vero click.
-            var x = cursor.screenPos.X - iconInfo.xHotspot;
-            var y = cursor.screenPos.Y - iconInfo.yHotspot;
+            var x = cursor.screenPos.X - offsetX - iconInfo.xHotspot;
+            var y = cursor.screenPos.Y - offsetY - iconInfo.yHotspot;
             var hdc = graphics.GetHdc();
             try
             {

@@ -29,6 +29,7 @@ public sealed class TrayIcon : IDisposable
     private readonly NotifyIcon _icon;
     private readonly ToolStripMenuItem _status;
     private readonly ToolStripMenuItem _compatibility;
+    private readonly ToolStripMenuItem _screen;
     private readonly System.Windows.Forms.Timer _refresh;
     private readonly Icon _activeIcon;
     private readonly Icon _idleIcon;
@@ -58,6 +59,14 @@ public sealed class TrayIcon : IDisposable
         };
         _compatibility.Click += (_, _) => ToggleCompatibility();
 
+        // Costruito al momento dell'apertura, non qui: i monitor possono comparire o sparire
+        // mentre il server gira (driver installato dopo l'avvio, cavo scollegato), e la voce
+        // deve sempre riflettere quello che c'e' adesso. Mostrato sempre, anche con un solo
+        // monitor — stesso codice a prescindere da quanti ce ne sono, zero differenza visibile
+        // finche' non ne compare un secondo.
+        _screen = new ToolStripMenuItem("Schermo");
+        _screen.DropDownOpening += (_, _) => RebuildScreenMenu();
+
         var menu = new ContextMenuStrip();
         menu.Items.Add(_status);
         menu.Items.Add(new ToolStripSeparator());
@@ -65,6 +74,7 @@ public sealed class TrayIcon : IDisposable
         menu.Items.Add("Copia l'indirizzo", null, (_, _) => CopyAddress());
         if (_usb != null) menu.Items.Add("Riattiva il cavo USB", null, (_, _) => _usb.LinkNow());
         menu.Items.Add(_compatibility);
+        menu.Items.Add(_screen);
         menu.Items.Add("Apri il registro", null, (_, _) => OpenLog());
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Esci", null, (_, _) => _onExit());
@@ -131,6 +141,34 @@ public sealed class TrayIcon : IDisposable
     {
         _settings.Apply(scale: null, fps: null, quality: null, preferGdi: !_settings.PreferGdi);
         _compatibility.Checked = _settings.PreferGdi;
+    }
+
+    private void RebuildScreenMenu()
+    {
+        _screen.DropDownItems.Clear();
+
+        var primary = new ToolStripMenuItem("Primario") { Checked = _settings.TargetMonitorKey == null };
+        primary.Click += (_, _) => SelectMonitor(null);
+        _screen.DropDownItems.Add(primary);
+
+        foreach (var monitor in MonitorEnumerator.Enumerate().Where(m => m.AttachedToDesktop && !m.IsPrimary))
+        {
+            var deviceName = monitor.DeviceName;
+            var item = new ToolStripMenuItem(monitor.FriendlyName)
+            {
+                Checked = string.Equals(_settings.TargetMonitorKey, deviceName, StringComparison.OrdinalIgnoreCase),
+            };
+            item.Click += (_, _) => SelectMonitor(deviceName);
+            _screen.DropDownItems.Add(item);
+        }
+    }
+
+    private void SelectMonitor(string? deviceName)
+    {
+        if (deviceName == null)
+            _settings.Apply(scale: null, fps: null, quality: null, clearTargetMonitor: true);
+        else
+            _settings.Apply(scale: null, fps: null, quality: null, targetMonitorKey: deviceName);
     }
 
     private void CopyAddress()

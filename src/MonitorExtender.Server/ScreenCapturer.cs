@@ -7,9 +7,9 @@ using System.Runtime.Versioning;
 namespace MonitorExtender.Server;
 
 /// <summary>
-/// Cattura lo schermo primario e restituisce un bitmap gia' ridimensionato alla
-/// risoluzione target. Bitmap e Graphics sono riusati tra un frame e l'altro:
-/// allocarli a ogni giro costerebbe piu' della cattura stessa.
+/// Cattura un monitor (il primario se non specificato altrimenti) e restituisce un bitmap
+/// gia' ridimensionato alla risoluzione target. Bitmap e Graphics sono riusati tra un frame
+/// e l'altro: allocarli a ogni giro costerebbe piu' della cattura stessa.
 /// </summary>
 [SupportedOSPlatform("windows")]
 public sealed class ScreenCapturer : IScreenSource
@@ -36,15 +36,28 @@ public sealed class ScreenCapturer : IScreenSource
     public int SourceHeight { get; }
     public int TargetWidth { get; }
     public int TargetHeight { get; }
+    public int OffsetX { get; }
+    public int OffsetY { get; }
 
-    public ScreenCapturer(int targetHeight)
+    /// <summary>target null = schermo primario, comportamento di sempre.</summary>
+    public ScreenCapturer(int targetHeight, MonitorInfo? target = null)
     {
         EnableDpiAwareness();
 
-        SourceWidth = GetSystemMetrics(SmCxScreen);
-        SourceHeight = GetSystemMetrics(SmCyScreen);
+        if (target != null)
+        {
+            SourceWidth = target.Width;
+            SourceHeight = target.Height;
+            OffsetX = target.Left;
+            OffsetY = target.Top;
+        }
+        else
+        {
+            SourceWidth = GetSystemMetrics(SmCxScreen);
+            SourceHeight = GetSystemMetrics(SmCyScreen);
+        }
         if (SourceWidth <= 0 || SourceHeight <= 0)
-            throw new InvalidOperationException("Impossibile leggere la risoluzione dello schermo primario.");
+            throw new InvalidOperationException("Impossibile leggere la risoluzione dello schermo da catturare.");
 
         // Non ingrandire mai: se lo schermo e' piu' basso del target, si resta 1:1.
         TargetHeight = Math.Min(targetHeight, SourceHeight);
@@ -73,8 +86,8 @@ public sealed class ScreenCapturer : IScreenSource
     public Bitmap Capture(int timeoutMs = 100)
     {
         _watch.Restart();
-        _fullGraphics.CopyFromScreen(0, 0, 0, 0, new Size(SourceWidth, SourceHeight), CopyPixelOperation.SourceCopy);
-        CursorOverlay.Draw(_fullGraphics);
+        _fullGraphics.CopyFromScreen(OffsetX, OffsetY, 0, 0, new Size(SourceWidth, SourceHeight), CopyPixelOperation.SourceCopy);
+        CursorOverlay.Draw(_fullGraphics, OffsetX, OffsetY);
         LastCopyMs = _watch.Elapsed.TotalMilliseconds;
 
         if (TargetWidth == SourceWidth && TargetHeight == SourceHeight)

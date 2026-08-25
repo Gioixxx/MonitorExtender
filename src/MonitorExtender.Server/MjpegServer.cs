@@ -241,14 +241,21 @@ public sealed class MjpegServer : IDisposable
         using (var reader = new StreamReader(context.Request.InputStream, Encoding.ASCII))
             body = await reader.ReadToEndAsync().ConfigureAwait(false);
 
+        // Confini REALI (non scalati) del monitor attualmente catturato: le frazioni che
+        // arrivano dal tablet sono relative a quello, non al frame JPEG ridimensionato.
+        var monitorLeft = _broker.TargetOffsetX;
+        var monitorTop = _broker.TargetOffsetY;
+        var monitorWidth = _broker.SourceWidth;
+        var monitorHeight = _broker.SourceHeight;
+
         foreach (var line in body.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-            Apply(line);
+            Apply(line, monitorLeft, monitorTop, monitorWidth, monitorHeight);
 
         context.Response.StatusCode = 204;
         context.Response.Close();
     }
 
-    private static void Apply(string command)
+    private static void Apply(string command, int monitorLeft, int monitorTop, int monitorWidth, int monitorHeight)
     {
         var parts = command.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length == 0) return;
@@ -260,7 +267,7 @@ public sealed class MjpegServer : IDisposable
                 case "m" when parts.Length >= 3
                               && double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var x)
                               && double.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out var y):
-                    InputInjector.MoveTo(x, y);
+                    InputInjector.MoveTo(x, y, monitorLeft, monitorTop, monitorWidth, monitorHeight);
                     break;
                 case "d" when parts.Length >= 2 && TryParseButton(parts[1], out var down):
                     InputInjector.ButtonDown(down);
@@ -297,8 +304,9 @@ public sealed class MjpegServer : IDisposable
     /// <summary>Descrive il server: usato dalla discovery per confermare cosa si e' trovato.</summary>
     private async Task WriteInfoAsync(HttpListenerContext context)
     {
+        var monitor = _settings.TargetMonitorKey == null ? "primario" : JsonEscape(_settings.TargetMonitorKey);
         var json = $$"""
-            {"name":"{{JsonEscape(Environment.MachineName)}}","port":{{_options.Port}},"scale":{{_settings.Scale}},"fps":{{_settings.Fps}},"quality":{{_settings.Quality}},"source":"{{_broker.SourceWidth}}x{{_broker.SourceHeight}}","target":"{{_broker.TargetWidth}}x{{_broker.TargetHeight}}"}
+            {"name":"{{JsonEscape(Environment.MachineName)}}","port":{{_options.Port}},"scale":{{_settings.Scale}},"fps":{{_settings.Fps}},"quality":{{_settings.Quality}},"source":"{{_broker.SourceWidth}}x{{_broker.SourceHeight}}","target":"{{_broker.TargetWidth}}x{{_broker.TargetHeight}}","monitor":"{{monitor}}"}
             """;
 
         var bytes = Encoding.UTF8.GetBytes(json);

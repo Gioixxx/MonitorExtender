@@ -41,6 +41,12 @@ internal static class Program
             return Compare(options);
         }
 
+        if (args.Contains("--list-monitors"))
+        {
+            AttachToConsole();
+            return ListMonitors();
+        }
+
         // Senza --console il programma non ha finestra: si vive di icona e di registro.
         var headless = args.Contains("--console");
         if (headless) AttachToConsole();
@@ -120,6 +126,7 @@ internal static class Program
                           invece dell'icona vicino all'orologio
           --probe         cattura un solo frame, lo salva su disco ed esce
           --compare       mette a confronto GDI e Desktop Duplication ed esce
+          --list-monitors elenca schede e uscite video, segnala qual e' il primario
         """);
 
     private static void Announce(
@@ -265,6 +272,30 @@ internal static class Program
                                   $"sulla mediana → tetto teorico {1000 / Median(dxgiTimes):F0} fps " +
                                   $"contro {1000 / Median(gdiTimes):F0}.");
             }
+        }
+
+        return 0;
+    }
+
+    private static int ListMonitors()
+    {
+        var monitors = MonitorEnumerator.Enumerate();
+        if (monitors.Count == 0)
+        {
+            Console.WriteLine("Nessuna uscita video trovata.");
+            return 1;
+        }
+
+        foreach (var m in monitors)
+        {
+            var flags = new List<string>();
+            if (m.IsPrimary) flags.Add("primario");
+            if (!m.AttachedToDesktop) flags.Add("non collegato");
+            var suffix = flags.Count > 0 ? $" ({string.Join(", ", flags)})" : "";
+
+            Console.WriteLine($"scheda {m.AdapterIndex} uscita {m.OutputIndex}  {m.DeviceName,-12} " +
+                              $"{m.Width}x{m.Height} a ({m.Left},{m.Top}){suffix}");
+            Console.WriteLine($"  {m.FriendlyName}");
         }
 
         return 0;

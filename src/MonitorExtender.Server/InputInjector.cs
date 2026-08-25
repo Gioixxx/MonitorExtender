@@ -6,10 +6,12 @@ namespace MonitorExtender.Server;
 /// <summary>
 /// Inietta eventi di mouse nel sistema tramite SendInput.
 ///
-/// Le coordinate arrivano normalizzate (0..1 sul frame) e vengono convertite nella scala
-/// 0..65535 che SendInput usa per il posizionamento assoluto sullo schermo primario. Siccome
-/// e' proprio lo schermo primario quello che catturiamo, la corrispondenza e' diretta: quello
-/// che si tocca sul tablet e' quello che si tocca sul PC.
+/// Le coordinate arrivano normalizzate (0..1 sul frame catturato) e vanno convertite nella
+/// scala 0..65535 che SendInput usa per il posizionamento assoluto. Senza MOUSEEVENTF_VIRTUALDESK
+/// quella scala coprirebbe sempre e solo lo schermo primario, corretto finche' si cattura sempre
+/// il primario ma sbagliato con un monitor diverso: con quel flag copre l'intero desktop
+/// virtuale, quindi la posizione del monitor catturato va sommata alla frazione prima di
+/// normalizzare sull'estensione virtuale intera (GetSystemMetrics SM_XVIRTUALSCREEN e affini).
 ///
 /// Due limiti imposti da Windows, non aggirabili:
 /// - un processo non amministratore non puo' iniettare input nelle finestre di app
@@ -31,15 +33,35 @@ public static class InputInjector
     private const uint MouseEventMiddleUp = 0x0040;
     private const uint MouseEventWheel = 0x0800;
     private const uint MouseEventAbsolute = 0x8000;
+    private const uint MouseEventVirtualDesk = 0x4000;
+
+    private const int SmXVirtualScreen = 76;
+    private const int SmYVirtualScreen = 77;
+    private const int SmCxVirtualScreen = 78;
+    private const int SmCyVirtualScreen = 79;
 
     public enum Button { Left, Right, Middle }
 
-    /// <summary>Sposta il cursore. x e y sono frazioni (0..1) della larghezza e altezza dello schermo.</summary>
-    public static void MoveTo(double x, double y)
+    /// <summary>
+    /// Sposta il cursore. x e y sono frazioni (0..1) di larghezza e altezza del monitor
+    /// catturato; monitorLeft/Top/Width/Height sono i suoi confini **reali** (non scalati:
+    /// FrameBroker.SourceWidth/Height, non TargetWidth/Height) in coordinate del desktop
+    /// virtuale — vedi IScreenSource.OffsetX/Y.
+    /// </summary>
+    public static void MoveTo(double x, double y, int monitorLeft, int monitorTop, int monitorWidth, int monitorHeight)
     {
-        var input = NewMouseInput(MouseEventMove | MouseEventAbsolute);
-        input.u.mi.dx = ToAbsolute(x);
-        input.u.mi.dy = ToAbsolute(y);
+        var input = NewMouseInput(MouseEventMove | MouseEventAbsolute | MouseEventVirtualDesk);
+
+        var virtualLeft = GetSystemMetrics(SmXVirtualScreen);
+        var virtualTop = GetSystemMetrics(SmYVirtualScreen);
+        var virtualWidth = GetSystemMetrics(SmCxVirtualScreen);
+        var virtualHeight = GetSystemMetrics(SmCyVirtualScreen);
+
+        var targetX = monitorLeft + Math.Clamp(x, 0, 1) * monitorWidth;
+        var targetY = monitorTop + Math.Clamp(y, 0, 1) * monitorHeight;
+
+        input.u.mi.dx = ToAbsolute(targetX - virtualLeft, virtualWidth);
+        input.u.mi.dy = ToAbsolute(targetY - virtualTop, virtualHeight);
         Send(input);
     }
 
@@ -78,8 +100,8 @@ public static class InputInjector
         Send(input);
     }
 
-    private static int ToAbsolute(double fraction) =>
-        (int)Math.Round(Math.Clamp(fraction, 0, 1) * 65535);
+    private static int ToAbsolute(double offset, int span) =>
+        (int)Math.Round(Math.Clamp(span == 0 ? 0 : offset / span, 0, 1) * 65535);
 
     private static Input NewMouseInput(uint flags) => new()
     {
@@ -147,4 +169,7 @@ public static class InputInjector
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern uint SendInput(uint nInputs, Input[] pInputs, int cbSize);
+
+    [DllImport("user32.dll")]
+    private static extern int GetSystemMetrics(int nIndex);
 }

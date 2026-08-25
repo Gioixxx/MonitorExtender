@@ -40,16 +40,19 @@ public sealed class DuplicationCapturer : IScreenSource
     public int SourceHeight { get; }
     public int TargetWidth { get; }
     public int TargetHeight { get; }
+    public int OffsetX { get; }
+    public int OffsetY { get; }
 
-    public DuplicationCapturer(int targetHeight)
+    /// <summary>target null = schermo primario, comportamento di sempre.</summary>
+    public DuplicationCapturer(int targetHeight, MonitorInfo? target = null)
     {
         using var factory = DXGI.CreateDXGIFactory1<IDXGIFactory1>();
 
-        // Si prende la prima uscita della prima scheda: lo schermo primario. Con piu' monitor
-        // servirebbe scegliere, ma il progetto duplica lo schermo principale.
-        factory.EnumAdapters1(0, out var adapter).CheckError();
+        // Senza un target esplicito si prende la prima uscita della prima scheda: lo schermo
+        // primario, comportamento di sempre.
+        factory.EnumAdapters1(target?.AdapterIndex ?? 0, out var adapter).CheckError();
         using var _ = adapter;
-        adapter.EnumOutputs(0, out var output).CheckError();
+        adapter.EnumOutputs(target?.OutputIndex ?? 0, out var output).CheckError();
         using var __ = output;
         using var output1 = output.QueryInterface<IDXGIOutput1>();
 
@@ -67,6 +70,8 @@ public sealed class DuplicationCapturer : IScreenSource
         var bounds = output.Description.DesktopCoordinates;
         SourceWidth = bounds.Right - bounds.Left;
         SourceHeight = bounds.Bottom - bounds.Top;
+        OffsetX = bounds.Left;
+        OffsetY = bounds.Top;
 
         TargetHeight = Math.Min(targetHeight, SourceHeight);
         TargetWidth = (int)Math.Round(SourceWidth * (double)TargetHeight / SourceHeight);
@@ -111,6 +116,7 @@ public sealed class DuplicationCapturer : IScreenSource
     public static void Diagnose(TextWriter output)
     {
         using var factory = DXGI.CreateDXGIFactory1<IDXGIFactory1>();
+        var primaryDevice = MonitorEnumerator.PrimaryDeviceName();
 
         for (uint a = 0; ; a++)
         {
@@ -131,7 +137,9 @@ public sealed class DuplicationCapturer : IScreenSource
                         var bounds = monitor.Description.DesktopCoordinates;
                         var size = $"{bounds.Right - bounds.Left}x{bounds.Bottom - bounds.Top}";
                         var attached = monitor.Description.AttachedToDesktop ? "collegata" : "non collegata";
-                        output.Write($"  uscita {o}: {size}, {attached} → ");
+                        var primary = string.Equals(monitor.Description.DeviceName, primaryDevice, StringComparison.OrdinalIgnoreCase)
+                            ? ", primario" : "";
+                        output.Write($"  uscita {o} ({monitor.Description.DeviceName}): {size}, {attached}{primary} → ");
 
                         try
                         {
@@ -191,7 +199,7 @@ public sealed class DuplicationCapturer : IScreenSource
 
         // La duplicazione esclude il cursore hardware dal frame: va disegnato a mano, come in
         // ScreenCapturer, altrimenti chi comanda il mouse dal tablet non vede dove sta cliccando.
-        CursorOverlay.Draw(_fullGraphics);
+        CursorOverlay.Draw(_fullGraphics, OffsetX, OffsetY);
 
         if (TargetWidth == SourceWidth && TargetHeight == SourceHeight) return _full;
 

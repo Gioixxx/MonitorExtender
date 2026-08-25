@@ -18,6 +18,10 @@ public interface IScreenSource : IDisposable
     int TargetWidth { get; }
     int TargetHeight { get; }
 
+    /// <summary>Angolo in alto a sinistra del monitor catturato, in coordinate del desktop virtuale. (0,0) per il primario.</summary>
+    int OffsetX { get; }
+    int OffsetY { get; }
+
     /// <summary>
     /// Il bitmap restituito e' riusato al giro successivo: va consumato prima di richiamare
     /// Capture. Restituisce null se non c'e' un frame nuovo entro il tempo concesso.

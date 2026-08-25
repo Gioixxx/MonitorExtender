@@ -12,24 +12,26 @@ namespace MonitorExtender.Server;
 [SupportedOSPlatform("windows")]
 internal static class ScreenSourceFactory
 {
-    public static IScreenSource Create(int scale, bool preferGdi = false)
+    public static IScreenSource Create(int scale, bool preferGdi = false, MonitorInfo? target = null)
     {
+        var label = target == null ? "primario" : target.FriendlyName;
+
         if (preferGdi)
         {
-            Log.Write("[capture] sorgente: GDI (modalita' compatibilita' forzata)");
-            return new ScreenCapturer(scale);
+            Log.Write($"[capture] sorgente: GDI (modalita' compatibilita' forzata) — {label}");
+            return new ScreenCapturer(scale, target);
         }
 
         try
         {
-            var dxgi = new DuplicationCapturer(scale);
-            Log.Write($"[capture] sorgente: {dxgi.Name}");
+            var dxgi = new DuplicationCapturer(scale, target);
+            Log.Write($"[capture] sorgente: {dxgi.Name} — {label}");
             return dxgi;
         }
         catch (Exception ex)
         {
-            Log.Write($"[capture] Desktop Duplication non disponibile ({ex.Message.Split('\n')[0]}) — uso GDI");
-            return new ScreenCapturer(scale);
+            Log.Write($"[capture] Desktop Duplication non disponibile ({ex.Message.Split('\n')[0]}) — uso GDI su {label}");
+            return new ScreenCapturer(scale, target);
         }
     }
 }

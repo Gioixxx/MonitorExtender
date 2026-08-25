@@ -39,6 +39,8 @@ public sealed class FrameBroker : IDisposable
     public int SourceHeight { get; private set; }
     public int TargetWidth { get; private set; }
     public int TargetHeight { get; private set; }
+    public int TargetOffsetX { get; private set; }
+    public int TargetOffsetY { get; private set; }
 
     /// <summary>Quanti client stanno guardando. Letto dall'icona vicino all'orologio.</summary>
     public int Clients => Volatile.Read(ref _subscribers);
@@ -67,7 +69,7 @@ public sealed class FrameBroker : IDisposable
         var fineTimer = TimeBeginPeriod(1) == 0;
 
         var current = _settings.Read();
-        var capturer = ScreenSourceFactory.Create(current.Scale, current.PreferGdi);
+        var capturer = ScreenSourceFactory.Create(current.Scale, current.PreferGdi, MonitorEnumerator.Resolve(current.TargetMonitorKey));
         var encoder = new JpegEncoder(current.Quality);
         UpdateDimensions(capturer);
 
@@ -75,6 +77,7 @@ public sealed class FrameBroker : IDisposable
         var stopwatch = new Stopwatch();
         var report = Stopwatch.StartNew();
         var clock = Stopwatch.StartNew();
+        var monitorCheck = Stopwatch.StartNew();
         var nextDueMs = 0L;
         var lastRebuildMs = 0L;
         long frameId = 0, framesInWindow = 0, msInWindow = 0, bytesInWindow = 0;
@@ -108,13 +111,16 @@ public sealed class FrameBroker : IDisposable
 
                 if (_settings.Version != current.Version)
                 {
-                    // Un client ha chiesto parametri diversi: si ricostruiscono cattura ed
-                    // encoder. Costa un paio di millisecondi e capita solo su richiesta.
+                    // Un client ha chiesto parametri diversi (o e' stato scelto un altro
+                    // monitor dal tray, o ReconcileMonitor qui sotto ha riportato la scelta al
+                    // primario): si ricostruiscono cattura ed encoder. Costa un paio di
+                    // millisecondi e capita solo su richiesta.
                     var updated = _settings.Read();
-                    if (updated.Scale != current.Scale || updated.PreferGdi != current.PreferGdi)
+                    if (updated.Scale != current.Scale || updated.PreferGdi != current.PreferGdi
+                        || updated.TargetMonitorKey != current.TargetMonitorKey)
                     {
                         capturer.Dispose();
-                        capturer = ScreenSourceFactory.Create(updated.Scale, updated.PreferGdi);
+                        capturer = ScreenSourceFactory.Create(updated.Scale, updated.PreferGdi, MonitorEnumerator.Resolve(updated.TargetMonitorKey));
                         UpdateDimensions(capturer);
                     }
                     if (updated.Quality != current.Quality)
@@ -125,6 +131,12 @@ public sealed class FrameBroker : IDisposable
                     current = updated;
                     Log.Write($"[capture] parametri aggiornati: {_settings} " +
                               $"({capturer.TargetWidth}x{capturer.TargetHeight})");
+                }
+
+                if (monitorCheck.ElapsedMilliseconds >= 5000)
+                {
+                    monitorCheck.Restart();
+                    ReconcileMonitor(current, ref capturer);
                 }
 
                 stopwatch.Restart();
@@ -147,7 +159,7 @@ public sealed class FrameBroker : IDisposable
                     {
                         lastRebuildMs = now;
                         capturer.Dispose();
-                        capturer = ScreenSourceFactory.Create(current.Scale, current.PreferGdi);
+                        capturer = ScreenSourceFactory.Create(current.Scale, current.PreferGdi, MonitorEnumerator.Resolve(current.TargetMonitorKey));
                         UpdateDimensions(capturer);
                     }
                     token.WaitHandle.WaitOne(200);
@@ -213,6 +225,53 @@ public sealed class FrameBroker : IDisposable
         SourceHeight = capturer.SourceHeight;
         TargetWidth = capturer.TargetWidth;
         TargetHeight = capturer.TargetHeight;
+        TargetOffsetX = capturer.OffsetX;
+        TargetOffsetY = capturer.OffsetY;
+    }
+
+    /// <summary>
+    /// Un monitor puo' comparire, scomparire o cambiare risoluzione mentre il server gira, senza
+    /// che nessun client tocchi le impostazioni (driver installato dopo l'avvio, cavo scollegato,
+    /// scaling DPI cambiato). Chiamato ogni ~5s, non a ogni frame: MonitorEnumerator.Enumerate()
+    /// e' economico ma non gratis.
+    /// </summary>
+    private void ReconcileMonitor(LiveSettings.Snapshot current, ref IScreenSource capturer)
+    {
+        var monitors = MonitorEnumerator.Enumerate();
+
+        if (current.TargetMonitorKey != null)
+        {
+            var stillAttached = monitors.Any(m => m.AttachedToDesktop &&
+                string.Equals(m.DeviceName, current.TargetMonitorKey, StringComparison.OrdinalIgnoreCase));
+            if (!stillAttached)
+            {
+                Log.Write($"[capture] il monitor scelto ({current.TargetMonitorKey}) non e' piu' collegato — torno al primario");
+                // Bump di Version: il confronto gia' esistente al giro successivo ricostruisce
+                // la cattura, stesso percorso di un client che cambia i parametri.
+                _settings.Apply(scale: null, fps: null, quality: null, clearTargetMonitor: true);
+                return;
+            }
+        }
+
+        // Stesso monitor di prima, ma le sue dimensioni/posizione non sono piu' quelle con cui
+        // e' stato costruito il capturer: qui non basta il confronto di Version (le impostazioni
+        // non sono cambiate, e' cambiato il monitor sotto di esse), quindi si ricostruisce
+        // direttamente. Risolve il debito tecnico "ScreenCapturer non si accorge se il monitor
+        // cambia a runtime".
+        var active = current.TargetMonitorKey == null
+            ? monitors.FirstOrDefault(m => m.IsPrimary)
+            : monitors.FirstOrDefault(m => string.Equals(m.DeviceName, current.TargetMonitorKey, StringComparison.OrdinalIgnoreCase));
+
+        if (active == null) return;
+        if (active.Width == capturer.SourceWidth && active.Height == capturer.SourceHeight
+            && active.Left == capturer.OffsetX && active.Top == capturer.OffsetY)
+            return;
+
+        Log.Write($"[capture] risoluzione del monitor cambiata a runtime " +
+                  $"({capturer.SourceWidth}x{capturer.SourceHeight} → {active.Width}x{active.Height}) — ricostruisco");
+        capturer.Dispose();
+        capturer = ScreenSourceFactory.Create(current.Scale, current.PreferGdi, MonitorEnumerator.Resolve(current.TargetMonitorKey));
+        UpdateDimensions(capturer);
     }
 
     private void Publish(Frame frame)
