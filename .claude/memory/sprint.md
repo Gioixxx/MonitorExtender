@@ -1,7 +1,7 @@
 ---
 type: sprint
 tags: [memory, sprint]
-updated: 2026-08-10
+updated: 2026-08-25
 ---
 
 # Sprint Corrente
@@ -14,12 +14,18 @@ Stato lavoro in corso. Aggiornato con /sprint. Backlog in [[backlog]], debito in
 
 ## Task
 - [x] Creare la chiave di firma e produrre il bundle firmato — fatto dall'utente, AAB compilato
-- [ ] Catturare gli screenshot della scheda — `tools/store-assets.ps1 -Screenshots`
+  e ricontrollato il 2026-08-25 (`gradlew bundleRelease` → `BUILD SUCCESSFUL`, firma valida)
+- [x] Catturare gli screenshot della scheda — 2026-08-25, 2 screenshot in `docs/store/`
+      (schermata iniziale + viewer via USB), catturati via `adb` con il PC sul desktop pulito
 - [x] Attivare GitHub Pages — online, verificato (landing + privacy → 200)
 - [x] Verificare il nome nel file `LICENSE` — confermato "Giuseppe Mantello", nessuna modifica
 - [x] Pubblicare la release del server su GitHub — v1.0.0, installer + zip allegati
 - [ ] Creare l'account Google Play Console, caricare l'AAB, form data-safety, inviare in
       revisione — **solo utente**, nessuna azione possibile da qui
+
+**Tutto il materiale della scheda store (descrizione IT/EN, data-safety, content rating, icona,
+immagine in evidenza, screenshot) è pronto in `docs/play-store.md` e `docs/store/`. L'unico
+passo rimasto è interamente nella Play Console e va fatto dall'utente.**
 
 ## Bloccato da fuori
 - [nessun blocco esterno al momento]
