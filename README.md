@@ -1,5 +1,13 @@
 # MonitorExtender
 
+[![Build](https://github.com/Gioixxx/MonitorExtender/actions/workflows/build.yml/badge.svg)](https://github.com/Gioixxx/MonitorExtender/actions/workflows/build.yml)
+[![Release](https://img.shields.io/github/v/release/Gioixxx/MonitorExtender)](https://github.com/Gioixxx/MonitorExtender/releases/latest)
+[![License: MIT](https://img.shields.io/github/license/Gioixxx/MonitorExtender)](LICENSE)
+
+<p align="center">
+  <img src="docs/store/feature-1024x500.png" alt="MonitorExtender" width="640">
+</p>
+
 Trasforma un tablet Android nello schermo di un PC Windows, via cavo USB o via Wi-Fi.
 Dal tablet puoi anche comandare il mouse del PC.
 
@@ -8,6 +16,13 @@ Dal tablet puoi anche comandare il mouse del PC.
 > richiederebbe un driver di display virtuale, che è un progetto di tutt'altro ordine.
 
 Nato per un caso d'uso preciso: un mini PC senza monitor, con il tablet come unico schermo.
+
+## Screenshot
+
+<p align="center">
+  <img src="docs/store/screenshot-01-schermata-iniziale.png" width="49%" alt="Schermata di scelta del collegamento: cavo USB pronto, Wi-Fi trovato">
+  <img src="docs/store/screenshot-02-viewer-usb.png" width="49%" alt="Streaming live via cavo USB">
+</p>
 
 ---
 
