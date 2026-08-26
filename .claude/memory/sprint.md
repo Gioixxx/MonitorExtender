@@ -44,9 +44,14 @@ dal tray del PC, **app Android invariata**. Dettagli e motivazioni in [[decision
       (`FrameBroker.ReconcileMonitor`, ricontrollo ogni ~5s)
 - [x] Fase C — input (`/input`) mappato sui confini reali del monitor in streaming
       (`MOUSEEVENTF_VIRTUALDESK`), non più sempre sul primario
-- [ ] Fase D — installer: bundling del driver di terze parti (`tools/fetch-vdd.ps1`,
-      `tools/install-vdd.ps1`, voce `[Tasks] vdd` in `installer/MonitorExtender.iss`) — non
-      iniziata
+- [x] Fase D — commit `79d8579`. Installer: bundling del driver di terze parti.
+      `tools/fetch-vdd.ps1` (nuovo,
+      scarica+verifica SHA256 pinnato), task `vdd` in `installer/MonitorExtender.iss` (Files +
+      Run, nessun UninstallRun di proposito), voce facoltativa nel tray. Niente
+      `tools/install-vdd.ps1` separato: non serve, vedi [[decisions]]. Build end-to-end
+      verificata (`build-installer.ps1` → installer 96,3 MB con `vdd` incluso, compilazione
+      pulita). **Non verificato**: il click-through reale (UAC, GUI di VDC, uninstall che
+      lascia il monitor) — richiede interazione manuale, lasciato all'utente.
 - [ ] Fase E — documentazione (`README.md`, `decisions.md`, `tech-debt.md`) — non iniziata
 
 **Verificato:** commit `cc7bbec`. HP E202 collegato via HDMI non rilevato nemmeno da Windows

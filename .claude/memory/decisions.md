@@ -541,3 +541,35 @@ Registro scelte tecniche con motivazioni.
 - **Impatto:** nessuna modifica di codice, solo deploy. `tools/publish-server.ps1` resta invariato
   (il suo scopo — preparare lo zip di release — resta corretto); manca il caso d'uso "aggiorna la
   copia installata per testare".
+
+### Fase D — bundling di Virtual Driver Control, dettagli emersi solo scaricandolo davvero
+- **Data:** 2026-08-26
+- **Decisione:** integrato come da piano (componente opzionale `[Tasks] vdd`, deselezionato di
+  default, nessun `[UninstallRun]`), ma **senza** `tools\install-vdd.ps1` previsto nel piano
+  originale: non serve, per un motivo verificabile solo avendo in mano il binario reale.
+- **Perché non serve uno script di lancio con autoelevazione:** `VDD Control.exe` (nome reale
+  dentro lo zip — non `VDC.exe` come ipotizzato nel piano, c'è uno spazio) ha manifest
+  `asInvoker`, non `requireAdministrator`: gestisce da sé l'UAC quando l'utente clicca "Installa"
+  nella sua GUI. Autoelevare l'intero processo dall'installer (schema di `setup-network.ps1`)
+  avrebbe lanciato la GUI del driver già elevata, senza bisogno reale. Il `[Run]` in
+  `installer\MonitorExtender.iss` lancia l'exe direttamente con `WorkingDir` esplicito (serve
+  perché l'app legge `Dependencies\` e `SignedDrivers\` come percorsi relativi alla propria
+  cartella) — nessun wrapper PowerShell.
+- **Verifica fatta prima di fidarsi del download:** hash SHA256 dell'asset
+  `VDD.Control.25.7.23.zip` letto sia dal digest riportato dalla GitHub Releases API sia
+  ricalcolato in locale dopo il download — combaciano
+  (`A701F2272E9FCF382849B24F913C6DD07597B3B1116525F2E90182F019609154`, 71.225.903 byte). Firma
+  Authenticode di `VDD Control.exe` e `Dependencies\devcon.exe` verificata valida (SignPath
+  Foundation), confermando quanto già scritto nel piano senza averlo mai controllato.
+- **Alternative:** scriptare l'installazione chiamando `devcon.exe` direttamente sui `.inf` in
+  `SignedDrivers\` (bundlati nello zip), bypassando la GUI — scartato: è esattamente la scelta di
+  design già presa con l'utente ("non scriptare l'installazione, si lancia VDC e si lascia che
+  l'utente clicchi Installa"), e replicare a mano la logica interna non documentata di VDC
+  aumenterebbe la fragilità per un guadagno minimo.
+- **Non verificato in questa sessione:** il click-through reale (UAC del driver, disinstallazione
+  di MonitorExtender che lascia il monitor virtuale funzionante) — richiede interazione GUI
+  manuale su un driver già installato e funzionante su questa macchina; rimandato all'utente per
+  non rischiare di rompere il DISPLAY5 attualmente in uso.
+- **Impatto:** `tools/fetch-vdd.ps1` (nuovo), `tools/build-installer.ps1`,
+  `installer/MonitorExtender.iss`, `TrayIcon.cs` (voce facoltativa "Apri Virtual Driver Control",
+  visibile solo se il file esiste). Commit `79d8579`.
