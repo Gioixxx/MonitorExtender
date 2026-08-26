@@ -3,6 +3,18 @@
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e le versioni
 seguono il [versionamento semantico](https://semver.org/lang/it/).
 
+## [Non rilasciato]
+
+### Server Windows
+
+- Secondo schermo vero (opzionale): cattura GDI+DXGI e comando del mouse parametrizzabili su
+  un monitor qualsiasi, non solo il primario. Selezione dal tray → **Schermo**.
+- Installer: componente opzionale che include e avvia [Virtual Display
+  Driver](https://github.com/VirtualDrivers/Virtual-Display-Driver) (VirtualDrivers, MIT), il
+  driver che rende il tablet un vero monitor esteso invece di un mirroring. Deselezionato di
+  default; il monitor virtuale resta disponibile anche disinstallando MonitorExtender.
+- `--list-monitors` elenca schede e uscite video, segnala qual è il primario.
+
 ## [1.0.0] — 2026-07-28
 
 Prima versione pubblica.

@@ -11,9 +11,9 @@
 Trasforma un tablet Android nello schermo di un PC Windows, via cavo USB o via Wi-Fi.
 Dal tablet puoi anche comandare il mouse del PC.
 
-> **Duplica lo schermo, non lo aggiunge.** Nonostante il nome, il tablet mostra lo stesso
-> desktop del PC: non diventa un secondo monitor indipendente. Un vero secondo schermo
-> richiederebbe un driver di display virtuale, che è un progetto di tutt'altro ordine.
+> **Di base duplica lo schermo**, non lo aggiunge: il tablet mostra lo stesso desktop del PC.
+> C'è anche una modalità opzionale con un vero secondo monitor esteso — vedi [Secondo schermo
+> vero](#secondo-schermo-vero-opzionale) più sotto.
 
 Nato per un caso d'uso preciso: un mini PC senza monitor, con il tablet come unico schermo.
 
@@ -59,6 +59,34 @@ frame quando la qualità è alta. Per questo l'app chiede parametri diversi a se
 passa, e per questo il comando del mouse è **accettato solo da loopback**: trasmettere lo
 schermo è passivo, accettare input è un telecomando, e senza autenticazione chiunque sulla
 rete potrebbe cliccare al posto tuo.
+
+## Secondo schermo vero (opzionale)
+
+Di base MonitorExtender **duplica** lo schermo del PC, come descritto sopra. C'è anche una
+modalità alternativa: un vero monitor esteso, con finestre proprie che si possono trascinare
+sul tablet — non solo uno specchio del primario.
+
+Windows tratta come monitor "vero" (estendibile) solo un output che un driver dichiara come
+tale: non è aggirabile via software applicativo. Per questo l'installer include, come componente
+**opzionale** (checkbox deselezionata di default, richiede un'autorizzazione separata),
+[Virtual Display Driver](https://github.com/VirtualDrivers/Virtual-Display-Driver) di
+VirtualDrivers (MIT, firmato SignPath) — non un driver scritto da questo progetto: scriverne uno
+da zero richiederebbe una firma WHQL/EV, sproporzionata per un progetto hobby.
+
+- Durante l'installazione, seleziona "Includi Virtual Driver Control" e clicca **Installa**
+  nella finestra che si apre a fine wizard (o riaprila in seguito dal tray → **Apri Virtual
+  Driver Control**, visibile solo se l'hai inclusa).
+- Una volta installato, il monitor virtuale resta **sempre disponibile** in Windows — anche
+  dopo aver disinstallato MonitorExtender. Si gestisce da Impostazioni schermo di Windows, non
+  da qui.
+- Scegli quale schermo trasmettere dal tray → **Schermo**: primario (duplica, comportamento di
+  sempre) o il monitor virtuale (estende).
+- **L'app Android non cambia**: mostra e comanda qualunque sorgente il server stia trasmettendo,
+  esattamente come nel mirroring.
+
+Trascinare una finestra sul monitor virtuale è comportamento nativo di Windows, come con
+qualsiasi secondo monitor esteso: basta trascinarla oltre il bordo corrispondente, guardando il
+tablet mentre la finestra attraversa il confine.
 
 ## Installazione
 
@@ -124,6 +152,7 @@ client collegati, perché la cattura è una sola.
 | `tools/test-stream.ps1` | verifica il contratto MJPEG byte per byte e misura fps e banda |
 | `tools/test-discovery.ps1` | manda la sonda UDP e stampa chi risponde |
 | `tools/build-installer.ps1` | compila l'installer Windows (`dist\MonitorExtenderSetup-*.exe`) |
+| `tools/fetch-vdd.ps1` | scarica Virtual Display Driver per il secondo schermo (vedi sopra) |
 
 Il server ha due modalità di diagnosi:
 
