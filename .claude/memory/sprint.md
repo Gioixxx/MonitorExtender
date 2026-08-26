@@ -59,6 +59,19 @@ dal tray del PC, **app Android invariata**. Dettagli e motivazioni in [[decision
       necessaria (verificato: zero menzioni di "secondo schermo"/virtuale, coerente con "app
       Android invariata").
 
+**Rilasciato come v1.1.0 (2026-08-26):** Fase A-E confluite nella release pubblica
+[v1.1.0](https://github.com/Gioixxx/MonitorExtender/releases/tag/v1.1.0) — installer con
+componente opzionale `vdd`, zip autonomo. Push su `origin/master` fatto. Il filone "Secondo
+schermo" è chiuso salvo il click-through reale dell'installer (nota sopra, Fase D).
+
+**Extra non pianificato — link download PC nell'app Android (2026-08-26):** nella schermata
+iniziale, in fondo, un rimando discreto ("Non hai ancora installato il programma sul PC?
+Scaricalo da GitHub") verso `releases/latest`, per chi installa l'app senza sapere dove
+procurarsi il server. `MainActivity.kt` + `activity_main.xml` + `strings.xml` (link via
+`HtmlCompat.fromHtml` + `LinkMovementMethod`). Testato su device reale: build, unit test,
+tap sul link, verificato che apre l'URL corretto in Chrome. **Commit locale `47500fb`, non
+ancora pushato** — in attesa che l'utente confermi il push.
+
 **Verificato:** commit `cc7bbec`. HP E202 collegato via HDMI non rilevato nemmeno da Windows
 (problema cavo/porta, non software — non risolto, non più indagato dopo aver deciso di installare
 subito il driver virtuale). **Virtual Display Driver (VirtualDrivers, MIT) installato a mano
