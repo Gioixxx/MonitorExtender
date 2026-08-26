@@ -3,10 +3,12 @@ package com.monitorextender.viewer
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.text.method.LinkMovementMethod
 import android.view.View
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.core.content.edit
+import androidx.core.text.HtmlCompat
 import androidx.lifecycle.lifecycleScope
 import com.monitorextender.viewer.databinding.ActivityMainBinding
 import kotlinx.coroutines.async
@@ -47,6 +49,12 @@ class MainActivity : ComponentActivity() {
 
         binding.connectNative.setOnClickListener { connectManual(ViewerActivity::class.java) }
         binding.connectWebView.setOnClickListener { connectManual(WebViewerActivity::class.java) }
+
+        // fromHtml serve solo per il link "Scaricalo da GitHub" dentro la frase: il testo
+        // grezzo della stringa contiene un tag <a>, altrimenti comparirebbe letteralmente.
+        binding.pcSetupHint.text =
+            HtmlCompat.fromHtml(getString(R.string.pc_setup_hint), HtmlCompat.FROM_HTML_MODE_LEGACY)
+        binding.pcSetupHint.movementMethod = LinkMovementMethod.getInstance()
     }
 
     override fun onResume() {

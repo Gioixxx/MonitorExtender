@@ -236,6 +236,17 @@
                     android:text="@string/connect_web_view" />
             </LinearLayout>
 
+            <TextView
+                android:id="@+id/pc_setup_hint"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:gravity="center"
+                android:text="@string/pc_setup_hint"
+                android:textColor="@color/ink_faint"
+                android:textColorLink="@color/signal"
+                android:textSize="12sp" />
+
         </LinearLayout>
     </FrameLayout>
 </ScrollView>
