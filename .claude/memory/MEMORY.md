@@ -9,8 +9,8 @@ updated: 2026-08-26
 
 **Stack:** .NET 8 console Windows · GDI+/DXGI · HttpListener · Android Kotlin
 **Sprint:** Rilascio 1.0 (bloccato su Play Console, solo utente) + Secondo schermo (extended
-desktop, Fase A-D fatte, D non verificata con un'installazione reale, Fase E da fare)
-**Aggiornamento:** 2026-08-26
+desktop, Fase A-E fatte; resta solo da verificare con un'installazione reale il click-through
+del driver in Fase D)  **Aggiornamento:** 2026-08-26
 
 ## Contesto
 MVP di mirroring MJPEG PC → Android chiuso da tempo (v1.0.0 pubblicata su GitHub). In corso in

@@ -52,7 +52,12 @@ dal tray del PC, **app Android invariata**. Dettagli e motivazioni in [[decision
       verificata (`build-installer.ps1` → installer 96,3 MB con `vdd` incluso, compilazione
       pulita). **Non verificato**: il click-through reale (UAC, GUI di VDC, uninstall che
       lascia il monitor) — richiede interazione manuale, lasciato all'utente.
-- [ ] Fase E — documentazione (`README.md`, `decisions.md`, `tech-debt.md`) — non iniziata
+- [x] Fase E — documentazione. `README.md`: nuova sezione "Secondo schermo vero (opzionale)",
+      callout iniziale aggiornato, riga per `fetch-vdd.ps1` in "Strumenti". `CHANGELOG.md`:
+      voce "Non rilasciato" per Fase A-D. `decisions.md`/`tech-debt.md`: già aggiornati durante
+      le Fasi B/D (nessuna voce mancante). `docs/play-store.md`: confermato **nessuna modifica**
+      necessaria (verificato: zero menzioni di "secondo schermo"/virtuale, coerente con "app
+      Android invariata").
 
 **Verificato:** commit `cc7bbec`. HP E202 collegato via HDMI non rilevato nemmeno da Windows
 (problema cavo/porta, non software — non risolto, non più indagato dopo aver deciso di installare
