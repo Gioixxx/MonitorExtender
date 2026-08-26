@@ -1,7 +1,7 @@
 ---
 type: decisions
 tags: [memory, architecture]
-updated: 2026-08-10
+updated: 2026-08-26
 ---
 
 # Decisioni Architetturali
@@ -448,3 +448,96 @@ Registro scelte tecniche con motivazioni.
   `android/gradle/wrapper/gradle-wrapper.properties`. Verificato con lo stesso comando della
   pipeline (`./gradlew testDebugUnitTest assembleDebug`) in locale prima del push, poi CI
   riverificata verde su GitHub Actions.
+
+### Secondo schermo: driver di terze parti bundlato, non scritto da zero
+- **Data:** 2026-08-25
+- **Decisione:** per far apparire il tablet come un vero monitor esteso (finestre trascinabili,
+  non solo mirroring), si integra **Virtual Display Driver** di VirtualDrivers
+  (github.com/VirtualDrivers/Virtual-Display-Driver — MIT, firmato SignPath, nessuna modalità
+  test richiesta) come componente opzionale dell'installer, invece di scrivere un Indirect
+  Display Driver (IddCx) proprio.
+- **Perché:** Windows tratta come monitor "vero" (estendibile) solo un output dichiarato da un
+  driver — non è aggirabile via software applicativo. Scriverne uno richiederebbe firma
+  WHQL/attestation (certificato EV, account Microsoft Hardware Dev Center): sproporzionato per
+  un progetto hobby. Il driver scelto è MIT, già firmato, portatile (nessun installer silenzioso
+  documentato — si lancia `VDC.exe` e si clicca Installa a mano, non scriptabile in modo
+  affidabile).
+- **Alternative:** IddCx scritto da zero — scartato per il costo di firma. Spacedesk (soluzione
+  commerciale con lo stesso approccio driver+viewer) — scartato perché non open source e non
+  integrabile nel progetto.
+- **Impatto:** `installer/MonitorExtender.iss` (Fase D, non ancora fatta). Confermato con
+  installazione reale: enumerato come `\\.\DISPLAY5` 800x600, non primario.
+
+### Secondo schermo: il monitor virtuale resta sempre presente, e la scelta vive solo nel tray
+- **Data:** 2026-08-25
+- **Decisione:** MonitorExtender non crea/distrugge il monitor virtuale a runtime — una volta
+  installato il driver resta sempre disponibile in Windows, gestito da lì se l'utente vuole
+  spegnerlo. La scelta fra "duplica" e "secondo schermo" vive solo nel sottomenu "Schermo"
+  dell'icona di stato del PC (stesso pattern di "Modalità compatibilità"); **l'app Android non
+  cambia**, continua a mostrare/comandare qualunque sorgente il server stia trasmettendo.
+- **Perché:** scriptare l'aggiunta/rimozione dinamica del monitor si appoggerebbe a un
+  meccanismo di terze parti non documentato — più fragile del beneficio che darebbe. Il modello
+  attuale di `TouchController`/`InputSender` (frazione 0..1 di "qualunque cosa sto vedendo") è
+  già indipendente dalla sorgente: cambiare sorgente lato server non richiede toccare Kotlin.
+- **Alternative:** creazione/distruzione dinamica del monitor per evitare un monitor "fantasma"
+  quando non in uso — scartata per fragilità. Controllo anche dal tablet — scartato: userebbe
+  o modificherebbe il protocollo `/input` senza un bisogno reale, dato che il PC è comunque il
+  posto giusto per decidere cosa catturare.
+- **Impatto:** `TrayIcon.cs`, `LiveSettings.cs`. Nessuna modifica ad `android/`.
+
+### Secondo schermo: input mappato sui confini reali del monitor, non su quelli scalati
+- **Data:** 2026-08-25
+- **Decisione:** `InputInjector.MoveTo` calcola la posizione assoluta usando
+  `FrameBroker.SourceWidth/SourceHeight` (risoluzione reale del monitor catturato) e
+  `TargetOffsetX/Y`, non `TargetWidth/TargetHeight` (le dimensioni scalate dello stream JPEG).
+- **Perché:** la frazione 0..1 inviata dal tablet è geometricamente equivalente sia rispetto al
+  frame scalato sia rispetto al monitor reale (stesso aspect ratio), ma l'offset del monitor
+  (`TargetOffsetX/Y`) è sempre in pixel reali del desktop virtuale — mescolare un offset reale
+  con una larghezza scalata produce una posizione assoluta sbagliata ovunque tranne che a x=0.
+  Non è un errore ipotetico: è stato notato analizzando la formula prima di scriverla, non dopo
+  un bug riprodotto.
+- **Impatto:** `InputInjector.cs`, `MjpegServer.cs` (`HandleInputAsync`/`Apply`).
+
+### Il trascinamento delle finestre sul monitor virtuale è nativo di Windows, non un problema di codice
+- **Data:** 2026-08-26
+- **Constatazione:** l'utente pensava di dover "costruire" un modo per portare le finestre sul
+  monitor del tablet (idea iniziale: trascinamento a un bordo con azione automatica, sul modello
+  di Windows). In realtà **non serve nessun codice**: dato che `\\.\DISPLAY5` è un output DXGI
+  reale posizionato a (1600,0), contiguo a destra del primario (1600x900 a (0,0)), Windows lo
+  tratta già come desktop esteso vero. Trascinare una finestra oltre il bordo destro del monitor
+  primario (nella fascia y 0-600, l'unica in comune) la sposta lì con il comportamento nativo di
+  qualsiasi secondo monitor — confermato funzionante dall'utente dopo il fix del deploy (sotto).
+- **Perché non serve un hotkey/comando dedicato:** l'alternativa valutata (voce nel tray o
+  scorciatoia per riposizionare `GetForegroundWindow` sui confini del monitor scelto via
+  `SetWindowPos`) resta un'opzione futura se il trascinamento alla cieca risultasse scomodo in
+  pratica, ma **non è la causa del problema riportato** — l'utente ha scelto di verificare prima
+  il comportamento nativo, che si è rivelato sufficiente.
+- **Impatto:** nessuno sul codice. Riferimento per non re-indagare la stessa ipotesi in futuro.
+
+### Il "secondo schermo non funziona" era un exe installato fermo al 10 agosto, non un bug
+- **Data:** 2026-08-26
+- **Decisione/scoperta:** l'utente ha riportato che il monitor virtuale "non viene rilevato come
+  secondo schermo" e si comporta "da sempre come se fosse la copia dello schermo uno". Causa
+  trovata confrontando `/info` (mancava il campo `"monitor"`, presente nel codice sorgente
+  corrente) con il processo realmente in esecuzione: **`%LOCALAPPDATA%\MonitorExtender\
+  MonitorExtender.Server.exe`, l'eseguibile self-contained installato, aveva `LastWriteTime`
+  10 agosto 2026** — precedente a tutta Fase A/B/C (commit `cc7bbec`, 25 agosto). L'avvio
+  automatico al login (`tools/autostart.ps1`) rilancia sempre **quella copia**, non il codice nel
+  repository: quel binario non conteneva la logica di selezione monitor, quindi catturava sempre
+  e solo il primario a prescindere da cosa si selezionasse nel tray.
+- **Perché è successo silenziosamente:** non esiste (ancora) uno script che aggiorni la copia
+  installata da una build locale — solo `tools/publish-server.ps1`, pensato per preparare lo zip
+  di release GitHub, non per il redeploy di sviluppo. La verifica della Fase C ("selezione dal
+  tray confermata funzionante", sessione del 2026-08-25) è quasi certamente girata su un
+  eseguibile lanciato a mano dalla cartella di build, non sulla copia installata — un riavvio o
+  logout successivo ha fatto ripartire l'avvio automatico con la build vecchia, silenziosamente.
+- **Fix applicato:** fermato il processo vecchio (`Stop-Process`), rigenerata la build autonoma
+  (`powershell -File tools\publish-server.ps1`), sostituito l'exe in `%LOCALAPPDATA%\
+  MonitorExtender\`, riavviato. Verificato: `/info` ora riporta `"monitor":"primario"` e il
+  trascinamento nativo verso `DISPLAY5` funziona (vedi decisione sopra).
+- **Debito aperto:** manca ancora uno script di redeploy locale (build → sostituzione dell'exe
+  installato, a server fermo) — senza, questo stesso problema si ripresenterà a ogni test dopo un
+  riavvio del PC. Vedi [[tech-debt]].
+- **Impatto:** nessuna modifica di codice, solo deploy. `tools/publish-server.ps1` resta invariato
+  (il suo scopo — preparare lo zip di release — resta corretto); manca il caso d'uso "aggiorna la
+  copia installata per testare".

@@ -1,20 +1,22 @@
 ---
 type: memory
 tags: [memory, index]
-updated: 2026-07-27
+updated: 2026-08-26
 ---
 
 # MonitorExtender — .NET 8 (server) + Android/Kotlin (viewer)
 > Contesto persistente. Aggiornato da /remember. Vault Obsidian: vedi workflows/obsidian-vault.md.
 
-**Stack:** .NET 8 console Windows · GDI+ · HttpListener · Android Kotlin
-**Sprint:** MVP mirroring MJPEG PC → telefono  **Aggiornamento:** 2026-07-27
+**Stack:** .NET 8 console Windows · GDI+/DXGI · HttpListener · Android Kotlin
+**Sprint:** Rilascio 1.0 (bloccato su Play Console, solo utente) + Secondo schermo (extended
+desktop, Fase A-C fatte e verificate funzionanti, Fase D-E da fare)  **Aggiornamento:** 2026-08-26
 
 ## Contesto
-Mirroring (non estensione) dello schermo del PC su un telefono Android sulla stessa LAN, via
-MJPEG su HTTP. Il server .NET cattura, ridimensiona, codifica in JPEG e serve uno stream
-`multipart/x-mixed-replace`. Fasi 1-2 (lato PC) completate e misurate; Fase 3 (app Android)
-da fare. H.264 esplicitamente parcheggiato in Fase 5.
+MVP di mirroring MJPEG PC → Android chiuso da tempo (v1.0.0 pubblicata su GitHub). In corso in
+parallelo: pubblicazione Play Store (bloccata su passi manuali dell'utente in Play Console) e una
+nuova modalità "secondo schermo" vero (extended desktop, non solo mirroring) tramite un driver di
+visualizzazione indiretta di terze parti — vedi [[sprint]] per lo stato dettagliato e [[decisions]]
+per le scelte tecniche. H.264/Desktop Duplication per l'app Android resta parcheggiato.
 
 ## File memoria (carica su richiesta)
 > `@file.md` = import Claude · `[[file]]` = wikilink Obsidian (graph). Tieni entrambi.
@@ -43,3 +45,8 @@ da fare. H.264 esplicitamente parcheggiato in Fase 5.
   Il costo per frame sale da 22.7 a ~31 ms quando la rete lavora, comunque sotto i 50 ms di budget.
 - **Clean Architecture a 4 layer deliberatamente disattesa** su questo progetto: vedi
   [[conventions]].
+- **Prima di dire "non funziona", controlla quale exe gira davvero.** L'avvio automatico rilancia
+  sempre `%LOCALAPPDATA%\MonitorExtender\MonitorExtender.Server.exe`, che **non si aggiorna da
+  sola** quando si committa codice nel repo — serve un redeploy manuale (`tools/publish-server.ps1`
+  + sostituzione dell'exe). Confronta `/info` (campo `"monitor"` presente?) con `LastWriteTime`
+  dell'exe installato prima di indagare un "bug" nel codice. Vedi [[decisions]], [[tech-debt]].

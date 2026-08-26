@@ -1,7 +1,7 @@
 ---
 type: sprint
 tags: [memory, sprint]
-updated: 2026-08-25
+updated: 2026-08-26
 ---
 
 # Sprint Corrente
@@ -27,6 +27,51 @@ Stato lavoro in corso. Aggiornato con /sprint. Backlog in [[backlog]], debito in
 immagine in evidenza, screenshot) è pronto in `docs/play-store.md` e `docs/store/`. L'unico
 passo rimasto è interamente nella Play Console e va fatto dall'utente.**
 
+## Secondo schermo (extended desktop) — in corso, 2026-08-25
+Nuovo filone di lavoro parallelo a Rilascio 1.0. Piano completo (contesto, decisioni, design,
+fasi) in `C:\Users\Gioix\.claude\plans\possiamo-mettere-l-impostazione-per-binary-church.md`.
+
+**Decisioni prese con l'utente:** driver di terze parti bundlato nell'installer come componente
+opzionale (non scritto da zero — servirebbe firma WHQL/EV, sproporzionato); monitor virtuale
+sempre presente una volta installato (non creato/distrutto a runtime); scelta della modalità solo
+dal tray del PC, **app Android invariata**. Dettagli e motivazioni in [[decisions]].
+
+**Task:**
+- [x] Fase A — enumerazione monitor (`MonitorInfo.cs`, `MonitorEnumerator.cs`, `--list-monitors`),
+      rilevamento primario via `MonitorFromPoint`/`GetMonitorInfo`
+- [x] Fase B — cattura GDI+DXGI parametrizzabile su un monitor qualsiasi, cursore corretto per
+      l'offset, sottomenu "Schermo" nel tray, fix del debito tecnico sulla risoluzione stantia
+      (`FrameBroker.ReconcileMonitor`, ricontrollo ogni ~5s)
+- [x] Fase C — input (`/input`) mappato sui confini reali del monitor in streaming
+      (`MOUSEEVENTF_VIRTUALDESK`), non più sempre sul primario
+- [ ] Fase D — installer: bundling del driver di terze parti (`tools/fetch-vdd.ps1`,
+      `tools/install-vdd.ps1`, voce `[Tasks] vdd` in `installer/MonitorExtender.iss`) — non
+      iniziata
+- [ ] Fase E — documentazione (`README.md`, `decisions.md`, `tech-debt.md`) — non iniziata
+
+**Verificato:** commit `cc7bbec`. HP E202 collegato via HDMI non rilevato nemmeno da Windows
+(problema cavo/porta, non software — non risolto, non più indagato dopo aver deciso di installare
+subito il driver virtuale). **Virtual Display Driver (VirtualDrivers, MIT) installato a mano
+dall'utente** — enumerato correttamente come `\\.\DISPLAY5` 800x600 a (1600,0), non primario.
+Finestra di prova posizionata lì via `MoveWindow`, confermata visibile in una cattura indipendente
+del desktop virtuale intero (oracolo esterno al codice del progetto, per non "fidarsi" della
+cattura appena scritta). Selezione dal tray **confermata funzionante dall'utente**.
+
+**✅ Risolto (2026-08-26) — non era un bug del codice.** Il sintomo riportato ("delle cose che non
+vanno ancora", poi precisato: il monitor virtuale "non viene rilevato come secondo schermo" e si
+comporta "da sempre come se fosse la copia dello schermo uno") era causato dal **deploy stantio**:
+l'eseguibile installato in `%LOCALAPPDATA%\MonitorExtender\` (quello che l'avvio automatico
+rilancia a ogni login) era fermo alla build del 10 agosto, **prima** di Fase A/B/C. Confermato
+via `/info`: mancava il campo `"monitor"` e riportava `source":"1600x900"` sempre, a prescindere
+dalla selezione nel tray — perché quella build non conteneva ancora la logica di selezione
+monitor. Risolto ricompilando (`tools/publish-server.ps1`) e sostituendo l'exe installato; dopo
+il riavvio `/info` mostra `"monitor":"primario"` e il trascinamento nativo Windows di una finestra
+oltre il bordo destro del primario verso `DISPLAY5` **funziona correttamente**, confermato
+dall'utente. Nessuna modifica di codice necessaria — solo redeploy. Dettagli in [[decisions]].
+Gap di processo aperto in [[tech-debt]]: non esiste ancora uno script che aggiorni la copia
+installata da una build locale, quindi il rischio si ripresenta a ogni test futuro dopo un
+riavvio del PC.
+
 ## Bloccato da fuori
 - [nessun blocco esterno al momento]
 
@@ -38,6 +83,8 @@ passo rimasto è interamente nella Play Console e va fatto dall'utente.**
   ancora non iniziata. Dettagli in [[decisions]].
 
 ## Corretto di recente
+- **2026-08-26 — trascinamento finestre sul secondo schermo "non funzionava": era l'exe
+  installato, fermo al 10 agosto.** Vedi sezione "Secondo schermo" sopra per i dettagli.
 - **2026-08-10 — `android/gradlew` mancante dal repo, CI Android sempre rossa su ubuntu-latest.**
   Solo `gradlew.bat` (Windows) era mai stato committato; lo sviluppo è sempre stato solo su
   Windows, quindi il fallimento del job "App Android" in CI era passato inosservato. Rigenerato

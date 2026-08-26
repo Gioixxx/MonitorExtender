@@ -9,6 +9,13 @@ Snapshot automatici del lavoro in corso, salvati da `save_context.py` su PreComp
 (feature `enforcementHooks`) e ricaricati all'avvio da `session_start.py`. Gestito automaticamente:
 le entry sotto sono sovrascritte per `sessionId` (rolling, ultime ~10). Vedi [[sprint]] per i task attivi.
 
+<!-- session:bc716113-1555-470c-b4a7-427308e9bff4 -->
+### extended-desktop-second-screen — 2026-08-25
+- **Branch:** master · **Quando:** 2026-08-25→2026-08-25
+- **Ultima richiesta:** ok funziona ma ci sono delle cose che non vanno ancora . committa e aggiorna memoria continueremo nella prossiam sessione
+- **File toccati:** memory/sprint.md, MonitorExtender/README.md, tools/build-social-preview.ps1, plans/possiamo-mettere-l-impostazione-per-binary-church.md, MonitorExtender.Server/MonitorInfo.cs, MonitorExtender.Server/MonitorEnumerator.cs, MonitorExtender.Server/DuplicationCapturer.cs, MonitorExtender.Server/Program.cs, MonitorExtender.Server/IScreenSource.cs, MonitorExtender.Server/CursorOverlay.cs, MonitorExtender.Server/ScreenCapturer.cs, MonitorExtender.Server/ScreenSourceFactory.cs, MonitorExtender.Server/LiveSettings.cs, MonitorExtender.Server/FrameBroker.cs, MonitorExtender.Server/TrayIcon.cs
+- **Comandi:** powershell; git; test; ls; ADB="$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe";; cd; ADB="$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe"; grep; pwd;; export
+
 <!-- session:d0c13fde-d248-480a-acf4-2714f0d0fa3e -->
 ### Verificare e attivare la connessione USB — 2026-08-04
 - **Branch:** master · **Quando:** 2026-08-04→2026-08-04
