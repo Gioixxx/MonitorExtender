@@ -24,7 +24,13 @@ if (-not (Test-Path $staging)) {
     exit 1
 }
 
-# 2. Individua ISCC.exe (dipendenza solo di build).
+# 2. Virtual Driver Control: componente opzionale per il secondo schermo virtuale.
+#    Idempotente (fetch-vdd.ps1 salta il download se gia' presente), quindi si puo'
+#    richiamare a ogni build senza rallentare chi lo ha gia' scaricato una volta.
+& (Join-Path $PSScriptRoot "fetch-vdd.ps1")
+if ($LASTEXITCODE -ne 0) { exit 1 }
+
+# 3. Individua ISCC.exe (dipendenza solo di build).
 $iscc = (Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source
 if (-not $iscc) {
     $candidate = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
@@ -36,7 +42,7 @@ if (-not $iscc) {
     exit 1
 }
 
-# 3. Compila l'installer.
+# 4. Compila l'installer.
 $iss = Join-Path $root "installer\MonitorExtender.iss"
 & $iscc "/DMyAppVersion=$Version" "/DSourceDir=$staging" $iss
 if ($LASTEXITCODE -ne 0) {

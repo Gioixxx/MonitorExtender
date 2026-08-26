@@ -23,6 +23,11 @@ obj/
 # decine di megabyte. Vanno allegati alla release su GitHub, non versionati.
 dist/
 
+# Virtual Driver Control (VirtualDrivers, terze parti): scaricato ed estratto da
+# tools\fetch-vdd.ps1, ~165 MB. Mai un binario di terze parti nel repository, stesso
+# motivo di dist/.
+third_party/
+
 # Backup generati dagli hook della memoria
 *.bak
 

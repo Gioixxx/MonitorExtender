@@ -53,9 +53,13 @@ Name: "network"; Description: "Configura la rete per il Wi-Fi (apre una finestra
 Name: "network\trust"; Description: "Considera questa rete come attendibile, anche se Windows la segna come pubblica"; Flags: unchecked
 Name: "autostart"; Description: "Avvia MonitorExtender automaticamente all'accesso"
 Name: "desktopicon"; Description: "Crea un'icona sul desktop"; Flags: unchecked
+Name: "vdd"; Description: "Includi Virtual Driver Control per un secondo schermo esteso vero (componente di terze parti, richiede un'autorizzazione separata)"; Flags: unchecked
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+; Virtual Driver Control (VirtualDrivers, MIT) — driver Indirect Display di terze parti,
+; scaricato e verificato da tools\fetch-vdd.ps1, mai committato nel repository.
+Source: "..\third_party\vdd\*"; DestDir: "{app}\thirdparty\vdd"; Flags: ignoreversion recursesubdirs createallsubdirs; Tasks: vdd
 
 [Icons]
 Name: "{group}\MonitorExtender"; Filename: "{app}\MonitorExtender.Server.exe"
@@ -65,12 +69,20 @@ Name: "{autodesktop}\MonitorExtender"; Filename: "{app}\MonitorExtender.Server.e
 Filename: "powershell.exe"; Parameters: "-ExecutionPolicy Bypass -NoProfile -File ""{app}\tools\setup-network.ps1"" -Port 8080 -DiscoveryPort 8079{code:TrustNetworkArg}"; Tasks: network; StatusMsg: "Configurazione della rete..."; Flags: waituntilterminated runhidden
 Filename: "powershell.exe"; Parameters: "-ExecutionPolicy Bypass -NoProfile -File ""{app}\tools\autostart.ps1"" -Exe ""{app}\MonitorExtender.Server.exe"""; Tasks: autostart; StatusMsg: "Registrazione avvio automatico..."; Flags: waituntilterminated runhidden
 Filename: "{app}\MonitorExtender.Server.exe"; Description: "Avvia MonitorExtender adesso"; Flags: nowait postinstall skipifsilent
+; VDD Control e' asInvoker: non serve autoelevarlo, gestisce da se' l'UAC quando si clicca
+; "Installa" nella sua finestra. WorkingDir e' necessario perche' l'app legge Dependencies\
+; e SignedDrivers\ come percorsi relativi alla propria cartella.
+Filename: "{app}\thirdparty\vdd\VDD Control.exe"; WorkingDir: "{app}\thirdparty\vdd"; Description: "Apri Virtual Driver Control per installare il secondo schermo (clicca ""Installa"" nella sua finestra)"; Tasks: vdd; Flags: postinstall nowait skipifsilent
 
 [UninstallRun]
 ; Idempotenti entrambi: si possono richiamare sempre, a prescindere da quali caselle
 ; erano state scelte in installazione.
 Filename: "powershell.exe"; Parameters: "-ExecutionPolicy Bypass -NoProfile -File ""{app}\tools\autostart.ps1"" -Remove"; RunOnceId: "RemoveAutostart"; Flags: waituntilterminated runhidden
 Filename: "powershell.exe"; Parameters: "-ExecutionPolicy Bypass -NoProfile -File ""{app}\tools\setup-network.ps1"" -Remove"; RunOnceId: "RemoveNetwork"; Flags: waituntilterminated runhidden
+; Nessuna voce per "vdd", di proposito: il monitor virtuale deve restare disponibile anche
+; dopo aver disinstallato MonitorExtender (decisione presa con l'utente, vedi decisions.md
+; "Secondo schermo: il monitor virtuale resta sempre presente"). Disinstallarlo e' una scelta
+; dell'utente da Impostazioni > App, non un effetto collaterale automatico di questo installer.
 
 [Code]
 function TrustNetworkArg(Param: String): String;

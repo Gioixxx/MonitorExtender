@@ -1,5 +1,6 @@
 ﻿using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Windows.Forms;
@@ -19,6 +20,9 @@ public sealed class TrayIcon : IDisposable
 {
     private static readonly Color Signal = Color.FromArgb(0xF2, 0xA3, 0x3C);
     private static readonly Color Idle = Color.FromArgb(0x8B, 0x95, 0xA3);
+
+    private static readonly string VddControlPath =
+        Path.Combine(AppContext.BaseDirectory, "thirdparty", "vdd", "VDD Control.exe");
 
     private readonly StreamOptions _options;
     private readonly LiveSettings _settings;
@@ -75,6 +79,11 @@ public sealed class TrayIcon : IDisposable
         if (_usb != null) menu.Items.Add("Riattiva il cavo USB", null, (_, _) => _usb.LinkNow());
         menu.Items.Add(_compatibility);
         menu.Items.Add(_screen);
+        // Presente solo se l'utente ha scelto il componente "vdd" in installazione: si
+        // controlla il file, non una configurazione, perche' e' l'unico segnale affidabile
+        // che il driver di terze parti sia stato incluso.
+        if (File.Exists(VddControlPath))
+            menu.Items.Add("Apri Virtual Driver Control", null, (_, _) => OpenVirtualDriverControl());
         menu.Items.Add("Apri il registro", null, (_, _) => OpenLog());
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Esci", null, (_, _) => _onExit());
@@ -121,6 +130,27 @@ public sealed class TrayIcon : IDisposable
     private void OpenBrowser() => Start($"http://localhost:{_options.Port}/");
 
     private void OpenLog() => Start(Log.FilePath);
+
+    /// <summary>
+    /// A differenza di Start(), imposta WorkingDirectory esplicitamente: VDD Control legge
+    /// Dependencies\ e SignedDrivers\ come percorsi relativi alla propria cartella, e senza
+    /// questo lanciarlo da un working directory diverso (es. quello del tray) li mancherebbe.
+    /// </summary>
+    private void OpenVirtualDriverControl()
+    {
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(VddControlPath)
+            {
+                UseShellExecute = true,
+                WorkingDirectory = Path.GetDirectoryName(VddControlPath)!,
+            });
+        }
+        catch (Exception ex)
+        {
+            Log.Write($"[tray] impossibile aprire Virtual Driver Control: {ex.Message}");
+        }
+    }
 
     private static void Start(string target)
     {
