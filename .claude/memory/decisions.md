@@ -573,3 +573,20 @@ Registro scelte tecniche con motivazioni.
 - **Impatto:** `tools/fetch-vdd.ps1` (nuovo), `tools/build-installer.ps1`,
   `installer/MonitorExtender.iss`, `TrayIcon.cs` (voce facoltativa "Apri Virtual Driver Control",
   visibile solo se il file esiste). Commit `79d8579`.
+
+### `applicationId` cambiato da `io.github.gioixxx.monitorextender` a `com.monitorextender`
+- **Data:** 2026-08-26
+- **Decisione:** l'`applicationId` Android non è più `io.github.gioixxx.monitorextender` ma
+  `com.monitorextender`, tutto minuscolo. Il namespace del codice resta separato e invariato
+  (`com.monitorextender.viewer`).
+- **Perché:** richiesta esplicita dell'utente. La proposta iniziale era `com.Monitor_Extender`
+  (maiuscole + underscore) — segnalato che tecnicamente valido per Gradle ma non convenzionale
+  (Android/Java raccomandano minuscolo) e non un dominio verificabile come lo era
+  `io.github.gioixxx.monitorextender`; l'utente ha scelto la forma minuscola equivalente.
+- **Nota — resta valido solo finché non si pubblica su Play:** la motivazione originale del
+  2026-07-28 (il nome è definitivo dopo la prima pubblicazione) non è superata, si applica ora
+  a questo nuovo nome. La submission in Play Console non è ancora avvenuta (vedi [[sprint]]),
+  quindi il cambio è ancora sicuro — ma è l'ultima occasione prima che diventi permanente.
+- **Alternative:** `com.Monitor_Extender` (proposta iniziale, scartata per le maiuscole) —
+  vedi sopra.
+- **Impatto:** `android/app/build.gradle.kts`, `docs/play-store.md`.

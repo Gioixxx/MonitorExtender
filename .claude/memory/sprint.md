@@ -128,8 +128,9 @@ riavvio del PC.
   controlla che compaia anche l'`ADB Interface` tra i dispositivi USB di Windows. Tieni attivo
   *Rimani attivo* nelle opzioni sviluppatore, altrimenti allo spegnimento dello schermo
   l'interfaccia ADB sparisce.
-- **Pacchetto Android:** `io.github.gioixxx.monitorextender`. Il namespace del codice resta
-  `com.monitorextender.viewer` ed è voluto.
+- **Pacchetto Android:** `com.monitorextender` (cambiato da `io.github.gioixxx.monitorextender`
+  il 2026-08-26, vedi [[decisions]]). Il namespace del codice resta `com.monitorextender.viewer`
+  ed è voluto.
 - **Firewall:** Windows ha creato da sé due regole `MonitorExtender.Server` (TCP e UDP, tutte le
   porte, profili Private **e Public**) al primo bind del socket UDP. Coprono la discovery, ma
   sono più larghe di quelle mirate di `tools/setup-network.ps1`: valgono anche su reti pubbliche.

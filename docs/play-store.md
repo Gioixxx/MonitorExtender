@@ -52,7 +52,7 @@ pubblico. Il testo è pronto in [`docs/privacy.md`](privacy.md). Per avere un in
 | Campo | Valore |
 |---|---|
 | Nome applicazione | `MonitorExtender` |
-| Nome del pacchetto | `io.github.gioixxx.monitorextender` |
+| Nome del pacchetto | `com.Monitor_Extender` |
 | Categoria | Strumenti |
 | Tipo | App gratuita, senza acquisti in-app |
 | Contiene annunci | No |
@@ -210,27 +210,30 @@ Esito atteso: **PEGI 3 / Everyone**.
 
 ## 5. Materiali grafici
 
-Generati da `tools/store-assets.ps1` in `docs/store/`.
+Icona e immagine in evidenza: `tools/store-assets.ps1`. Screenshot dal dispositivo:
+`tools/store-assets.ps1 -Screenshots` (cattura nativa del tablet, 16:10). Play Console
+accetta solo 16:9 o 9:16: i file `play-*.png` sono gli originali riquadrati a **2880×1620**.
 
-| Materiale | Formato richiesto | File |
-|---|---|---|
-| Icona | 512×512 PNG, senza trasparenza | `icon-512.png` |
-| Immagine in evidenza | 1024×500 PNG | `feature-1024x500.png` |
-| Screenshot tablet 10" | almeno 2, PNG o JPEG | `screenshot-*.png` |
+| Slot Play Console | File in `docs/store/` |
+|---|---|
+| Icona app (512×512, max 1 MB) | `icon-512.png` |
+| Immagine in primo piano (1024×500) | `feature-1024x500.png` |
+| Screenshot cellulari (2–8, 16:9) | `play-phone-01.png`, `play-phone-02.png` |
+| Screenshot tablet 7" | `play-tablet7-01.png`, `play-tablet7-02.png` |
+| Screenshot tablet 10" | `play-tablet10-01.png`, `play-tablet10-02.png` |
 
-Gli screenshot vanno catturati dal dispositivo con l'app in funzione:
-
-```powershell
-tools\store-assets.ps1 -Screenshots
-```
+Non caricare `screenshot-01-*.png` / `screenshot-02-*.png`: sono 2560×1600 (16:10) e lo store
+li rifiuta. Per la promozione a pagamento servono almeno 4 screenshot con 1080 px su ogni lato:
+oggi ne abbiamo 2. Per arrivarci, cattura altre due schermate dal tablet e riquadrale allo stesso
+modo (2880×1620).
 
 ---
 
 ## 6. Cose da sapere prima di premere Pubblica
 
-**Il nome del pacchetto è definitivo.** Dopo la prima pubblicazione
-`io.github.gioixxx.monitorextender` non è più modificabile: per cambiarlo servirebbe una
-scheda nuova, perdendo recensioni e installazioni.
+**Il nome del pacchetto è definitivo.** Play Console lo blocca già dal primo caricamento
+dell'AAB (non solo dalla prima pubblicazione): `com.Monitor_Extender` non è più modificabile
+da quel momento, per cambiarlo servirebbe una scheda nuova, perdendo recensioni e installazioni.
 
 **L'app dipende da un programma esterno.** Senza il server sul PC non fa nulla. Chi la scarica
 senza leggere lascerà una recensione a una stella. La descrizione lo dice tre volte, e la
