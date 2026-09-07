@@ -25,6 +25,12 @@ import java.io.InputStream
  * - Il buffer di destinazione viene riusato tra un frame e l'altro. A 20 fps, allocarne uno
  *   nuovo ogni volta significa ~1,2 MB/s di spazzatura e pause del garbage collector visibili
  *   come scatti nel video.
+ *
+ * Quando il frame viene consegnato a un altro thread il buffer interno non basta piu': la
+ * lettura del frame successivo riscriverebbe i byte che il decodificatore sta ancora leggendo,
+ * e l'immagine uscirebbe strappata. Per questo `nextFrame` accetta il buffer da usare, cosi'
+ * chi legge puo' tenerne in giro piu' d'uno e riprenderseli quando sono liberi. Senza argomento
+ * il comportamento resta quello di sempre: un buffer solo, riusato.
  */
 class MjpegStream(source: InputStream) {
 
@@ -33,10 +39,14 @@ class MjpegStream(source: InputStream) {
 
     private var buffer = ByteArray(256 * 1024)
 
-    /** Il frame punta al buffer interno, valido solo fino alla chiamata successiva. */
+    /** Il frame punta al buffer che gli e' stato dato, valido finche' quel buffer non si riusa. */
     class Frame(val data: ByteArray, val length: Int)
 
-    fun nextFrame(): Frame {
+    /**
+     * @param into buffer in cui scrivere il frame; se e' troppo piccolo ne viene allocato uno
+     *   piu' grande, e il Frame restituito punta a quello. Null usa il buffer interno.
+     */
+    fun nextFrame(into: ByteArray? = null): Frame {
         // Il CRLF che chiude la parte precedente si presenta qui come riga vuota.
         var line = readLine()
         while (line.isEmpty()) line = readLine()
@@ -54,9 +64,17 @@ class MjpegStream(source: InputStream) {
         if (contentLength <= 0) throw IOException("parte senza Content-Length valido")
         if (contentLength > MAX_FRAME_BYTES) throw IOException("frame da $contentLength byte: fuori scala")
 
-        if (buffer.size < contentLength) buffer = ByteArray(contentLength)
-        readFully(buffer, contentLength)
-        return Frame(buffer, contentLength)
+        val destination = when {
+            into == null -> {
+                if (buffer.size < contentLength) buffer = ByteArray(contentLength)
+                buffer
+            }
+            into.size < contentLength -> ByteArray(contentLength)
+            else -> into
+        }
+
+        readFully(destination, contentLength)
+        return Frame(destination, contentLength)
     }
 
     /** Legge una riga ASCII terminata da CRLF, senza sconfinare nel corpo della parte. */

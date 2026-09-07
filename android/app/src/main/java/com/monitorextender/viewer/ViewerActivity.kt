@@ -13,6 +13,8 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -165,6 +167,17 @@ class ViewerActivity : ComponentActivity() {
         }
     }
 
+    /**
+     * Leggere, decodificare e disegnare erano un ciclo solo, sullo stesso thread: per i 10-20 ms
+     * spesi a decodificare e disegnare, il socket non veniva svuotato. I byte si accumulavano nel
+     * buffer del kernel, e siccome MJPEG su TCP non scarta niente, quei frame arretrati venivano
+     * comunque mostrati uno per uno — la latenza cresceva e non rientrava piu' nemmeno quando la
+     * rete tornava veloce.
+     *
+     * Ora la lettura ha una coroutine sua e non si ferma mai; la coda tiene **un solo** frame e
+     * chi arriva butta fuori chi c'era prima. Cosi' il ritardo non si accumula: quello che il
+     * tablet non fa in tempo a disegnare viene scartato subito invece di essere mostrato tardi.
+     */
     private suspend fun stream(backoff: Backoff) = coroutineScope {
         client.newCall(Request.Builder().url(url).build()).execute().use { response ->
             if (!response.isSuccessful) throw java.io.IOException("HTTP ${response.code}")
@@ -174,19 +187,52 @@ class ViewerActivity : ComponentActivity() {
             withContext(Dispatchers.Main) { revealOverlayHint() }
 
             val mjpeg = MjpegStream(checkNotNull(response.body).byteStream())
-            val decoder = JpegDecoder()
-            val stats = StreamStats()
 
-            while (isActive) {
-                val frame = mjpeg.nextFrame()
-                val bitmap = decoder.decode(frame) ?: continue
-                binding.video.drawFrame(bitmap)
-                // Il suggerimento resta finche' non scade: sovrascriverlo con i numeri lo
-                // renderebbe illeggibile prima ancora di essere stato letto.
-                if (stats.onFrame(frame.length) && overlayVisible && !autoRevealed) {
-                    val text = stats.format()
-                    withContext(Dispatchers.Main) { binding.stats.text = text }
+            // I buffer girano invece di essere allocati: chi decodifica restituisce il suo
+            // quando ha finito, e anche il frame scartato dalla coda rende il proprio
+            // (onUndeliveredElement), altrimenti il giro si svuoterebbe a ogni sorpasso.
+            val free = Channel<ByteArray>(Channel.UNLIMITED)
+            repeat(BUFFERS) { free.trySend(ByteArray(FRAME_BUFFER_BYTES)) }
+
+            val frames = Channel<MjpegStream.Frame>(
+                capacity = 1,
+                onBufferOverflow = BufferOverflow.DROP_OLDEST,
+            ) { dropped -> free.trySend(dropped.data) }
+
+            val reader = launch(Dispatchers.IO) {
+                try {
+                    while (isActive) {
+                        val buffer = free.tryReceive().getOrNull() ?: ByteArray(FRAME_BUFFER_BYTES)
+                        frames.send(mjpeg.nextFrame(buffer))
+                    }
+                } finally {
+                    frames.close()
                 }
+            }
+
+            try {
+                val decoder = JpegDecoder()
+                val stats = StreamStats()
+
+                for (frame in frames) {
+                    val bitmap = decoder.decode(frame)
+                    free.trySend(frame.data)
+                    if (bitmap == null) continue
+
+                    binding.video.drawFrame(bitmap)
+                    // Il suggerimento resta finche' non scade: sovrascriverlo con i numeri lo
+                    // renderebbe illeggibile prima ancora di essere stato letto.
+                    if (stats.onFrame(frame.length) && overlayVisible && !autoRevealed) {
+                        val text = stats.format()
+                        withContext(Dispatchers.Main) { binding.stats.text = text }
+                    }
+                }
+
+                // Il lettore si e' fermato: la sua eccezione e' il vero motivo della fine dello
+                // stream, e deve arrivare a chi gestisce la riconnessione.
+                reader.join()
+            } finally {
+                reader.cancel()
             }
         }
     }
@@ -198,5 +244,12 @@ class ViewerActivity : ComponentActivity() {
 
     private companion object {
         const val HINT_MS = 5000L
+
+        /**
+         * Tre bastano e servono tutti: uno in decodifica, uno in coda, uno in scrittura. Con due
+         * il lettore tornerebbe a scrivere sul buffer che il decodificatore sta ancora leggendo.
+         */
+        const val BUFFERS = 3
+        const val FRAME_BUFFER_BYTES = 256 * 1024
     }
 }
