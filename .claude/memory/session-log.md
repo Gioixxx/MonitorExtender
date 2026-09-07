@@ -9,6 +9,13 @@ Snapshot automatici del lavoro in corso, salvati da `save_context.py` su PreComp
 (feature `enforcementHooks`) e ricaricati all'avvio da `session_start.py`. Gestito automaticamente:
 le entry sotto sono sovrascritte per `sessionId` (rolling, ultime ~10). Vedi [[sprint]] per i task attivi.
 
+<!-- session:17d824c4-3080-40fa-b013-55eaa0fa793d -->
+### Aiutami a risolvere — 2026-08-26
+- **Branch:** master · **Quando:** 2026-08-26→2026-08-26
+- **Ultima richiesta:** aiutami a risolvere
+- **File toccati:** app/build.gradle.kts, docs/play-store.md
+- **Comandi:** cd; unzip
+
 <!-- session:bb449970-0532-4c6a-ac99-50298ba628b5 -->
 ### Ultime modifiche — 2026-08-26
 - **Branch:** master · **Quando:** 2026-08-26→2026-08-26

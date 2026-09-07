@@ -62,12 +62,100 @@ Registro debito tecnico con priorità. Aggiornato da /session-end. Origine spess
 - **Risoluzione:** uno script minimo (`tools/dev-deploy.ps1`?) che fermi il processo, compili
   Release self-contained, sostituisca l'exe in `%LOCALAPPDATA%\MonitorExtender\` e lo riavvii —
   variante "solo per test locali" di `publish-server.ps1`, non ancora scritta.
+- **Risolto 2026-09-07 (commit `9ed844f`):** `tools/dev-deploy.ps1` scritto e usato quattro volte
+  nella stessa sessione. Spostato in Archiviato.
+
+### Il server .NET non ha alcun test automatico
+- **Priorità:** Media
+- **Area:** `src/MonitorExtender.Server/` — tutto
+- **Data:** 2026-09-07
+- **Descrizione:** non esiste un progetto di test .NET. Le sette correzioni di affidabilità del
+  2026-09-07 sono verificate solo sul campo, e alcune coprono percorsi che sul campo non si
+  riproducono a comando: il ripristino dell'area del cursore in `DuplicationCapturer` (un
+  rettangolo sbagliato lascia scie), il gate dei 60 s su DXGI in `ScreenSourceFactory`, il
+  riaggancio del monitor preferito, la deduplicazione del registro. Il client Android ha invece
+  3 test unitari, ed è stato proprio uno di quelli (`riusa lo stesso buffer tra un frame e
+  l'altro`) a impedire che il pool di buffer rompesse in silenzio l'API di `MjpegStream`.
+- **Perché rimandato:** la parte davvero delicata è quella che tocca GDI/DXGI/Win32, cioè quella
+  che un test unitario non può esercitare senza uno schermo vero. Il valore starebbe nella logica
+  pura, che è poca ma non nulla.
+- **Impatto:** ogni modifica futura a questi file riparte da zero con verifiche manuali, e una
+  regressione silenziosa (una scia, un frame nero, un monitor che non si riaggancia) si scopre
+  guardando il tablet.
+- **Risoluzione:** un progetto xUnit sulla logica senza dipendenze da Windows — clamp e
+  transizioni di `LiveSettings` (`Apply`/`FallBackToPrimary`/`RestorePreferredMonitor`), parsing
+  dei comandi di `MjpegServer.Apply`, calcolo di `TargetWidth`/`TargetHeight`, round-trip di
+  `SettingsStore`. Non tenta la cattura: quella resta verifica sul campo.
+
+### `settings.json` viene scritto senza atomicità
+- **Priorità:** Bassa
+- **Area:** `src/MonitorExtender.Server/SettingsStore.cs`
+- **Data:** 2026-09-07
+- **Descrizione:** `Save` usa `File.WriteAllText` diretto. Un'interruzione a metà (spegnimento,
+  disco pieno) lascia un JSON troncato; al riavvio `Load` lo scarta e si riparte dai valori
+  predefiniti — degrada bene, ma la scelta del monitor si perde in silenzio.
+- **Perché rimandato:** la finestra è di pochi millisecondi su un file di 60 byte, e la perdita
+  costa una riselezione dal menu, non dati veri.
+- **Impatto:** trascurabile finché il file resta questo. Diventa rilevante se un giorno ci
+  finiscono dentro impostazioni che l'utente non può ricostruire a memoria.
+- **Risoluzione:** scrivere su `settings.json.tmp` e poi `File.Move(..., overwrite: true)`.
+
+### Il watchdog riavvia un thread morto, non ne sblocca uno fermo
+- **Priorità:** Bassa
+- **Area:** `src/MonitorExtender.Server/FrameBroker.cs` (`WatchdogLoop`)
+- **Data:** 2026-09-07
+- **Descrizione:** se il ciclo di cattura termina per un'eccezione, il watchdog lo ricrea. Se
+  invece resta bloccato dentro una chiamata di sistema che non torna (`AcquireNextFrame`,
+  `CopyFromScreen`), può soltanto scrivere una riga nel registro: in .NET Core non esiste
+  `Thread.Abort` e interrompere un thread fermo in codice nativo non è un'operazione sicura.
+- **Perché rimandato:** metà del problema è risolta, ed è la metà osservabile; l'altra non ha
+  una soluzione in-process semplice.
+- **Impatto:** in quel caso lo stream resta fermo finché non si riavvia il processo a mano — ma
+  almeno il registro dice che il blocco è nella cattura e non nella rete.
+- **Risoluzione:** isolare la cattura in un processo figlio che il server possa terminare e
+  rilanciare. Sproporzionato per ora: si riapre solo se il caso si presenta davvero.
+
+### Il riepilogo dei messaggi ripetuti può non essere mai scritto
+- **Priorità:** Bassa
+- **Area:** `src/MonitorExtender.Server/Log.cs`
+- **Data:** 2026-09-07
+- **Descrizione:** la deduplicazione conta le ripetizioni e scrive `↑ ripetuto altre N volte`
+  solo quando arriva una riga **diversa**. Se un errore si ripete e poi il server torna
+  silenzioso, il conteggio resta appeso e quel riepilogo non compare: nel registro si vede una
+  sola occorrenza di un errore che si era ripetuto cento volte.
+- **Perché rimandato:** il messaggio originale viene comunque scritto una volta, che è
+  l'informazione diagnostica principale; e nella pratica il server scrive comunque la riga di
+  statistiche `[capture]` ogni 5 secondi, che fa da innesco.
+- **Impatto:** si perde la misura di quanto un problema fosse insistente.
+- **Risoluzione:** far uscire il riepilogo anche a tempo, dal thread che già passa di lì
+  (il ciclo di cattura, o il watchdog ogni 5 s).
+
+### `dev-deploy.ps1` produce un eseguibile molto più grande di `publish-server.ps1`
+- **Priorità:** Bassa
+- **Area:** `tools/dev-deploy.ps1`
+- **Data:** 2026-09-07
+- **Descrizione:** l'exe generato pesa **154,6 MB**, contro i ~68 MB documentati per l'archivio
+  di release prodotto da `publish-server.ps1`. I flag sono quasi gli stessi; la differenza più
+  evidente è `PublishReadyToRun`, che però dovrebbe far crescere la dimensione, non calare.
+  La causa non è stata indagata.
+- **Perché rimandato:** irrilevante allo scopo dello script (una copia locale per i test), e la
+  build di release non è toccata.
+- **Impatto:** nessuno funzionale; solo spazio su disco e qualche secondo di copia in più.
+- **Risoluzione:** confrontare i due `dotnet publish` a parità di flag e capire cosa entra in
+  più; allineare `dev-deploy.ps1` se non costa tempo di compilazione.
 
 ## Priorità
 - **Alta:** [item bloccanti]
-- **Media:** nessuno script di redeploy per la copia installata dell'exe — vedi sopra.
-- **Bassa:** [miglioramenti non urgenti]
+- **Media:** il server .NET non ha alcun test automatico — vedi sopra.
+- **Bassa:** scrittura non atomica di `settings.json`; watchdog che non sblocca un thread fermo;
+  riepilogo del registro che può non uscire; dimensione dell'exe di `dev-deploy.ps1`.
 
 ## Archiviato
+- **2026-09-07 — Nessuno script di redeploy per la copia installata dell'exe.** Risolto da
+  `tools/dev-deploy.ps1` (commit `9ed844f`): ferma il processo, compila Release self-contained,
+  attende che Windows rilasci davvero l'immagine — `Stop-Process` ritorna prima, e la copia
+  falliva con "file in uso" a processo già terminato — sostituisce l'exe e riavvia. `-NoRestart`
+  lo lascia fermo, che è la condizione richiesta da `--probe`/`--compare`. Usato quattro volte
+  nella sessione in cui è stato scritto.
 - **2026-08-25 — `ScreenCapturer` non si accorge se il monitor cambia a runtime.** Risolto in
   Fase B (`FrameBroker.ReconcileMonitor`, ricontrollo ogni ~5s), commit `cc7bbec`.

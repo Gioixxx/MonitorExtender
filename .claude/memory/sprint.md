@@ -69,8 +69,8 @@ iniziale, in fondo, un rimando discreto ("Non hai ancora installato il programma
 Scaricalo da GitHub") verso `releases/latest`, per chi installa l'app senza sapere dove
 procurarsi il server. `MainActivity.kt` + `activity_main.xml` + `strings.xml` (link via
 `HtmlCompat.fromHtml` + `LinkMovementMethod`). Testato su device reale: build, unit test,
-tap sul link, verificato che apre l'URL corretto in Chrome. **Commit locale `47500fb`, non
-ancora pushato** — in attesa che l'utente confermi il push.
+tap sul link, verificato che apre l'URL corretto in Chrome. **Pushato** (commit `47500fb`,
+verificato `origin/master` allineato a `HEAD`).
 
 **Verificato:** commit `cc7bbec`. HP E202 collegato via HDMI non rilevato nemmeno da Windows
 (problema cavo/porta, non software — non risolto, non più indagato dopo aver deciso di installare
@@ -128,9 +128,9 @@ riavvio del PC.
   controlla che compaia anche l'`ADB Interface` tra i dispositivi USB di Windows. Tieni attivo
   *Rimani attivo* nelle opzioni sviluppatore, altrimenti allo spegnimento dello schermo
   l'interfaccia ADB sparisce.
-- **Pacchetto Android:** `com.monitorextender` (cambiato da `io.github.gioixxx.monitorextender`
-  il 2026-08-26, vedi [[decisions]]). Il namespace del codice resta `com.monitorextender.viewer`
-  ed è voluto.
+- **Pacchetto Android:** `com.Monitor_Extender` (cambiato da `io.github.gioixxx.monitorextender`,
+  confermato definitivamente il 2026-08-27 nel check pre-pubblicazione — vedi [[decisions]]). Il
+  namespace del codice resta `com.monitorextender.viewer` ed è voluto.
 - **Firewall:** Windows ha creato da sé due regole `MonitorExtender.Server` (TCP e UDP, tutte le
   porte, profili Private **e Public**) al primo bind del socket UDP. Coprono la discovery, ma
   sono più larghe di quelle mirate di `tools/setup-network.ps1`: valgono anche su reti pubbliche.

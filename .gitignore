@@ -36,3 +36,5 @@ third_party/
 # interno, non qui alla radice: senza questa riga il file sarebbe tracciabile da git.
 *.jks
 *.keystore
+
+.claude/dashboard.html

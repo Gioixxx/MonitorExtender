@@ -21,7 +21,7 @@ android {
 
     defaultConfig {
         // Definitivo dopo la prima pubblicazione su Play: non e' piu' modificabile.
-        applicationId = "io.github.gioixxx.monitorextender"
+        applicationId = "com.Monitor_Extender"
         minSdk = 26
         targetSdk = 36
         versionCode = 1
