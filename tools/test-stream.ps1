@@ -22,6 +22,11 @@ $acc = New-Object byte[] 8388608   # accumulatore: le letture arrivano spezzate
 $accLen = 0
 $deadline = (Get-Date).AddSeconds($Seconds)
 $frames = 0; $total = 0; $bad = 0; $sumSize = 0
+# Il picco di attesa tra due frame dice piu' della media: un buco lungo significa che lo
+# stream ha smesso di parlare, ed e' esattamente quello che fa scattare il timeout di lettura
+# del client. Con il keep-alive del server non deve superare i ~2 secondi nemmeno a schermo fermo.
+$watch = [System.Diagnostics.Stopwatch]::StartNew()
+$lastFrameMs = 0; $peakGapMs = 0
 $rx = [regex]"--frame\r\nContent-Type: image/jpeg\r\nContent-Length: (\d+)\r\n\r\n"
 
 while ((Get-Date) -lt $deadline) {
@@ -44,6 +49,10 @@ while ((Get-Date) -lt $deadline) {
             $acc[$start + $len - 2] -ne 0xFF -or $acc[$start + $len - 1] -ne 0xD9) { $bad++ }
 
         $frames++; $sumSize += $len
+        $nowMs = $watch.ElapsedMilliseconds
+        $gap = $nowMs - $lastFrameMs
+        if ($frames -gt 1 -and $gap -gt $peakGapMs) { $peakGapMs = $gap }
+        $lastFrameMs = $nowMs
         $consumed = $start + $len + 2
         [System.Buffer]::BlockCopy($acc, $consumed, $acc, 0, $accLen - $consumed)
         $accLen -= $consumed
@@ -53,5 +62,6 @@ $stream.Dispose(); $resp.Dispose(); $client.Dispose()
 
 "frame ricevuti : $frames in ${Seconds}s  ->  {0:N1} fps" -f ($frames / $Seconds)
 "frame corrotti : $bad"
+"attesa massima : $peakGapMs ms tra due frame"
 "dimensione med : {0:N0} KB" -f $(if ($frames) { $sumSize / $frames / 1024 } else { 0 })
 "banda          : {0:N1} Mbit/s" -f ($total * 8 / $Seconds / 1000000)

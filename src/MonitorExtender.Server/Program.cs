@@ -51,7 +51,14 @@ internal static class Program
         var headless = args.Contains("--console");
         if (headless) AttachToConsole();
 
-        var settings = new LiveSettings(options);
+        var saved = SettingsStore.Load();
+        var savedMonitorAttached = saved.Monitor != null && MonitorEnumerator.Enumerate().Any(m =>
+            m.AttachedToDesktop && string.Equals(m.DeviceName, saved.Monitor, StringComparison.OrdinalIgnoreCase));
+        if (saved.Monitor != null)
+            Log.Write($"[impostazioni] monitor preferito {saved.Monitor}" +
+                      (savedMonitorAttached ? "" : " (non collegato adesso: parto dal primario)"));
+
+        var settings = new LiveSettings(options, saved.Monitor, saved.PreferGdi, savedMonitorAttached);
         using var broker = new FrameBroker(settings);
         broker.Start();
 

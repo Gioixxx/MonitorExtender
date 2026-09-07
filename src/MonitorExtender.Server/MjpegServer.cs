@@ -158,6 +158,13 @@ public sealed class MjpegServer : IDisposable
         var output = response.OutputStream;
         long lastId = 0;
 
+        // Header, immagine e terminatore viaggiano in una sola scrittura. Con SendChunked ogni
+        // WriteAsync diventa un chunk HTTP a se' — tre per frame, ognuno con la sua lunghezza
+        // esadecimale e il suo passaggio per HTTP.sys. La copia dei byte nel buffer costa
+        // pochi microsecondi, molto meno delle chiamate risparmiate. Il buffer e' di questo
+        // client soltanto: l'array del frame resta condiviso e non viene mai toccato.
+        var buffer = Array.Empty<byte>();
+
         try
         {
             while (!token.IsCancellationRequested)
@@ -169,9 +176,14 @@ public sealed class MjpegServer : IDisposable
                 var header = Encoding.ASCII.GetBytes(
                     $"--{Boundary}\r\nContent-Type: image/jpeg\r\nContent-Length: {frame.Jpeg.Length}\r\n\r\n");
 
-                await output.WriteAsync(header, token).ConfigureAwait(false);
-                await output.WriteAsync(frame.Jpeg, token).ConfigureAwait(false);
-                await output.WriteAsync(PartTerminator, token).ConfigureAwait(false);
+                var total = header.Length + frame.Jpeg.Length + PartTerminator.Length;
+                if (buffer.Length < total) buffer = new byte[total];
+
+                header.CopyTo(buffer, 0);
+                frame.Jpeg.CopyTo(buffer, header.Length);
+                PartTerminator.CopyTo(buffer, header.Length + frame.Jpeg.Length);
+
+                await output.WriteAsync(buffer.AsMemory(0, total), token).ConfigureAwait(false);
                 await output.FlushAsync(token).ConfigureAwait(false);
             }
         }
@@ -229,7 +241,12 @@ public sealed class MjpegServer : IDisposable
     /// </summary>
     private async Task HandleInputAsync(HttpListenerContext context)
     {
-        if (!context.Request.IsLocal)
+        // IsLocal non basta: e' vero anche quando l'indirizzo remoto coincide con quello locale
+        // della connessione, cosa che su una macchina con adattatori virtuali (WSL, Hyper-V)
+        // puo' capitare a traffico che non arriva dal cavo. Qui serve il loopback vero, che e'
+        // esattamente quello che attraversa `adb reverse`.
+        var remote = context.Request.RemoteEndPoint?.Address;
+        if (remote == null || !IPAddress.IsLoopback(remote))
         {
             Log.Write($"[input] rifiutato da {context.Request.RemoteEndPoint?.Address}: non e' loopback");
             context.Response.StatusCode = 403;

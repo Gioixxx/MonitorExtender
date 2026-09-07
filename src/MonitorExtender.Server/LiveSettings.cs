@@ -14,12 +14,21 @@ public sealed class LiveSettings
     private readonly object _lock = new();
     private int _version;
 
-    public LiveSettings(StreamOptions options)
+    /// <summary>
+    /// Monitor e modalita' compatibilita' arrivano da quello che era stato scelto l'ultima
+    /// volta (vedi SettingsStore). Il monitor preferito viene ricordato comunque, ma diventa
+    /// quello catturato solo se e' davvero collegato adesso: se manca si parte dal primario e
+    /// ci si torna sopra da soli quando ricompare (ReconcileMonitor).
+    /// </summary>
+    public LiveSettings(StreamOptions options, string? preferredMonitorKey = null,
+        bool preferGdi = false, bool preferredMonitorAttached = false)
     {
         Scale = options.Scale;
         Fps = options.Fps;
         Quality = options.Quality;
-        PreferGdi = false;
+        PreferGdi = preferGdi;
+        PreferredMonitorKey = preferredMonitorKey;
+        TargetMonitorKey = preferredMonitorAttached ? preferredMonitorKey : null;
     }
 
     public int Scale { get; private set; }
@@ -35,11 +44,18 @@ public sealed class LiveSettings
     public bool PreferGdi { get; private set; }
 
     /// <summary>
-    /// DeviceName del monitor da catturare (es. "\\.\DISPLAY2"), null = primario. Come gli altri
-    /// campi, non persiste tra riavvii: si sceglie sempre da un menu costruito al momento
-    /// (vedi TrayIcon), quindi non c'e' uno snapshot vecchio da tenere valido.
+    /// DeviceName del monitor catturato adesso (es. "\\.\DISPLAY2"), null = primario.
     /// </summary>
     public string? TargetMonitorKey { get; private set; }
+
+    /// <summary>
+    /// Il monitor che l'utente ha scelto, che non e' sempre quello catturato: se sparisce si
+    /// ripiega sul primario (FallBackToPrimary) ma la scelta resta registrata qui, cosi' la
+    /// cattura puo' tornarci da sola appena il monitor ricompare. Senza questa distinzione un
+    /// driver virtuale che si reinstalla — o un cavo riattaccato — costringerebbe a rifare la
+    /// selezione dal menu ogni volta.
+    /// </summary>
+    public string? PreferredMonitorKey { get; private set; }
 
     /// <summary>Cambia a ogni modifica: il ciclo di cattura lo confronta per sapere se ricostruirsi.</summary>
     public int Version => Volatile.Read(ref _version);
@@ -76,8 +92,36 @@ public sealed class LiveSettings
             Quality = newQuality;
             PreferGdi = newPreferGdi;
             TargetMonitorKey = newTargetMonitorKey;
+            // Passare di qui e' sempre una scelta esplicita (menu del tray, query string):
+            // aggiorna anche la preferenza. Il ripiego automatico usa FallBackToPrimary.
+            if (clearTargetMonitor || targetMonitorKey != null) PreferredMonitorKey = newTargetMonitorKey;
             Interlocked.Increment(ref _version);
             return true;
+        }
+    }
+
+    /// <summary>
+    /// Ripiego automatico quando il monitor scelto non e' piu' collegato: cattura il primario
+    /// ma tiene da parte la preferenza.
+    /// </summary>
+    public void FallBackToPrimary()
+    {
+        lock (_lock)
+        {
+            if (TargetMonitorKey == null) return;
+            TargetMonitorKey = null;
+            Interlocked.Increment(ref _version);
+        }
+    }
+
+    /// <summary>Il monitor preferito e' tornato disponibile: ci si rimette sopra.</summary>
+    public void RestorePreferredMonitor()
+    {
+        lock (_lock)
+        {
+            if (PreferredMonitorKey == null || TargetMonitorKey == PreferredMonitorKey) return;
+            TargetMonitorKey = PreferredMonitorKey;
+            Interlocked.Increment(ref _version);
         }
     }
 

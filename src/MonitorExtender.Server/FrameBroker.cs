@@ -15,25 +15,42 @@ public sealed record Frame(byte[] Jpeg, long Id);
 [SupportedOSPlatform("windows")]
 public sealed class FrameBroker : IDisposable
 {
+    /// <summary>
+    /// Dopo questo tempo senza un frame nuovo si ripubblica l'ultimo. Con Desktop Duplication
+    /// uno schermo immobile non produce alcun frame (Capture restituisce null, che e' corretto):
+    /// senza questa ripubblicazione nessun byte raggiunge il socket, e il client cade sul
+    /// proprio timeout di lettura credendo che la rete sia caduta.
+    /// </summary>
+    private const int KeepAliveMs = 2000;
+
+    /// <summary>Oltre questo silenzio, con qualcuno collegato, la cattura non sta piu' lavorando.</summary>
+    private const int StallMs = 15_000;
+
     private readonly LiveSettings _settings;
     private readonly CancellationTokenSource _cts = new();
-    private readonly Thread _thread;
+    private readonly Thread _watchdog;
 
+    private Thread _thread;
     private TaskCompletionSource<Frame> _next = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private Frame? _latest;
     private int _subscribers;
+    private long _lastPublishTicks;
+    private long _frameId;
 
     public FrameBroker(LiveSettings settings)
     {
         _settings = settings;
-        _thread = new Thread(CaptureLoop)
-        {
-            IsBackground = true,
-            Name = "capture",
-            // La cattura deve stare davanti al lavoro di rete: se slitta, slittano i frame.
-            Priority = ThreadPriority.AboveNormal,
-        };
+        _thread = NewCaptureThread();
+        _watchdog = new Thread(WatchdogLoop) { IsBackground = true, Name = "capture-watchdog" };
     }
+
+    private Thread NewCaptureThread() => new(CaptureLoop)
+    {
+        IsBackground = true,
+        Name = "capture",
+        // La cattura deve stare davanti al lavoro di rete: se slitta, slittano i frame.
+        Priority = ThreadPriority.AboveNormal,
+    };
 
     public int SourceWidth { get; private set; }
     public int SourceHeight { get; private set; }
@@ -48,7 +65,11 @@ public sealed class FrameBroker : IDisposable
     /// <summary>Fps dell'ultima finestra di misura; 0 finche' non ce n'e' una completa.</summary>
     public double Fps { get; private set; }
 
-    public void Start() => _thread.Start();
+    public void Start()
+    {
+        _thread.Start();
+        _watchdog.Start();
+    }
 
     public Frame? Latest => Volatile.Read(ref _latest);
 
@@ -57,8 +78,57 @@ public sealed class FrameBroker : IDisposable
     /// <summary>Segnala che un client e' collegato; il Dispose del risultato lo scollega.</summary>
     public IDisposable Subscribe()
     {
+        // Il ciclo dorme quando non c'e' nessuno: senza azzerare il conteggio qui, il primo
+        // client dopo una pausa lunga farebbe scattare subito l'allarme di stallo.
+        Volatile.Write(ref _lastPublishTicks, Environment.TickCount64);
         Interlocked.Increment(ref _subscribers);
         return new Subscription(this);
+    }
+
+    /// <summary>
+    /// Sorveglia il ciclo di cattura. Serve perche' un'eccezione fuori dai punti gia' protetti
+    /// terminerebbe il thread senza che nessuno se ne accorga: il server continuerebbe a
+    /// rispondere su ogni endpoint mentre lo stream resta fermo per sempre.
+    /// </summary>
+    private void WatchdogLoop()
+    {
+        var token = _cts.Token;
+        var warned = false;
+
+        while (!token.WaitHandle.WaitOne(5000))
+        {
+            if (Volatile.Read(ref _subscribers) == 0)
+            {
+                warned = false;
+                continue;
+            }
+
+            var idleMs = Environment.TickCount64 - Volatile.Read(ref _lastPublishTicks);
+            if (idleMs < StallMs)
+            {
+                warned = false;
+                continue;
+            }
+
+            if (!Volatile.Read(ref _thread).IsAlive)
+            {
+                Log.Write("[capture] il ciclo di cattura si e' interrotto — lo riavvio");
+                var restarted = NewCaptureThread();
+                Volatile.Write(ref _thread, restarted);
+                Volatile.Write(ref _lastPublishTicks, Environment.TickCount64);
+                restarted.Start();
+                warned = false;
+            }
+            else if (!warned)
+            {
+                // Il thread e' vivo ma non produce: quasi sempre e' una chiamata di sistema
+                // che non torna. Non c'e' modo sicuro di interromperla, ma il registro deve
+                // dire che il blocco e' qui e non nella rete.
+                warned = true;
+                Log.Write($"[capture] nessun frame da {idleMs / 1000} s con " +
+                          $"{Volatile.Read(ref _subscribers)} client collegati: la cattura sembra bloccata");
+            }
+        }
     }
 
     private void CaptureLoop()
@@ -80,7 +150,7 @@ public sealed class FrameBroker : IDisposable
         var monitorCheck = Stopwatch.StartNew();
         var nextDueMs = 0L;
         var lastRebuildMs = 0L;
-        long frameId = 0, framesInWindow = 0, msInWindow = 0, bytesInWindow = 0;
+        long framesInWindow = 0, msInWindow = 0, bytesInWindow = 0;
 
         // Cadenza ancorata a scadenze assolute: sommare l'attesa dopo il lavoro farebbe
         // accumulare il ritardo di ogni frame su tutti i successivi.
@@ -94,121 +164,140 @@ public sealed class FrameBroker : IDisposable
                 token.WaitHandle.WaitOne((int)(nextDueMs - now));
         }
 
+        // Prima si libera il vecchio: Windows ammette una sola duplicazione per uscita, quindi
+        // costruire il nuovo mentre il vecchio e' ancora vivo farebbe fallire DXGI su "gia'
+        // occupata" e ripiegherebbe su GDI senza motivo.
+        void Rebuild(LiveSettings.Snapshot s)
+        {
+            capturer.Dispose();
+            capturer = ScreenSourceFactory.Create(s.Scale, s.PreferGdi, MonitorEnumerator.Resolve(s.TargetMonitorKey));
+            UpdateDimensions(capturer);
+        }
+
         try
         {
             while (!token.IsCancellationRequested)
             {
-                if (Volatile.Read(ref _subscribers) == 0)
-                {
-                    // Nessuno guarda: non ha senso bruciare CPU.
-                    Fps = 0;
-                    report.Restart();
-                    framesInWindow = msInWindow = bytesInWindow = 0;
-                    nextDueMs = clock.ElapsedMilliseconds;
-                    token.WaitHandle.WaitOne(200);
-                    continue;
-                }
-
-                if (_settings.Version != current.Version)
-                {
-                    // Un client ha chiesto parametri diversi (o e' stato scelto un altro
-                    // monitor dal tray, o ReconcileMonitor qui sotto ha riportato la scelta al
-                    // primario): si ricostruiscono cattura ed encoder. Costa un paio di
-                    // millisecondi e capita solo su richiesta.
-                    var updated = _settings.Read();
-                    if (updated.Scale != current.Scale || updated.PreferGdi != current.PreferGdi
-                        || updated.TargetMonitorKey != current.TargetMonitorKey)
-                    {
-                        capturer.Dispose();
-                        capturer = ScreenSourceFactory.Create(updated.Scale, updated.PreferGdi, MonitorEnumerator.Resolve(updated.TargetMonitorKey));
-                        UpdateDimensions(capturer);
-                    }
-                    if (updated.Quality != current.Quality)
-                    {
-                        encoder.Dispose();
-                        encoder = new JpegEncoder(updated.Quality);
-                    }
-                    current = updated;
-                    Log.Write($"[capture] parametri aggiornati: {_settings} " +
-                              $"({capturer.TargetWidth}x{capturer.TargetHeight})");
-                }
-
-                if (monitorCheck.ElapsedMilliseconds >= 5000)
-                {
-                    monitorCheck.Restart();
-                    ReconcileMonitor(current, ref capturer);
-                }
-
-                stopwatch.Restart();
-                Bitmap? bitmap;
                 try
                 {
-                    bitmap = capturer.Capture(current.FrameIntervalMs);
-                }
-                catch (Exception ex)
-                {
-                    // Cattura fallita (cambio risoluzione, sessione bloccata, UAC in primo
-                    // piano, o la duplicazione DXGI persa per cambio al desktop sicuro/blocco
-                    // sessione/reset driver): si ricostruisce il capturer, ma non a ogni giro -
-                    // al massimo ogni 3s, altrimenti un fallimento persistente lo terrebbe
-                    // occupato in un loop di ricostruzioni costose invece che aspettare e basta.
-                    // ScreenSourceFactory riprova DXGI e ripiega su GDI se serve, da sola.
-                    Log.Write($"[capture] frame saltato: {ex.Message}");
-                    var now = clock.ElapsedMilliseconds;
-                    if (now - lastRebuildMs >= 3000)
+                    if (Volatile.Read(ref _subscribers) == 0)
                     {
-                        lastRebuildMs = now;
-                        capturer.Dispose();
-                        capturer = ScreenSourceFactory.Create(current.Scale, current.PreferGdi, MonitorEnumerator.Resolve(current.TargetMonitorKey));
-                        UpdateDimensions(capturer);
+                        // Nessuno guarda: non ha senso bruciare CPU.
+                        Fps = 0;
+                        report.Restart();
+                        framesInWindow = msInWindow = bytesInWindow = 0;
+                        nextDueMs = clock.ElapsedMilliseconds;
+                        token.WaitHandle.WaitOne(200);
+                        continue;
                     }
-                    token.WaitHandle.WaitOne(200);
-                    continue;
-                }
-                stopwatch.Stop();
 
-                if (bitmap == null)
-                {
-                    // Solo DXGI puo' restituirlo: nessun cambiamento sullo schermo entro il
-                    // timeout, non e' un errore. Si evita di ricodificare e ripubblicare lo
-                    // stesso frame di prima - il client resta comunque fermo sull'ultimo.
+                    PublishKeepAlive();
+
+                    if (_settings.Version != current.Version)
+                    {
+                        // Un client ha chiesto parametri diversi (o e' stato scelto un altro
+                        // monitor dal tray, o ReconcileMonitor qui sotto ha riportato la scelta al
+                        // primario): si ricostruiscono cattura ed encoder. Costa un paio di
+                        // millisecondi e capita solo su richiesta.
+                        var updated = _settings.Read();
+                        if (updated.Scale != current.Scale || updated.PreferGdi != current.PreferGdi
+                            || updated.TargetMonitorKey != current.TargetMonitorKey)
+                            Rebuild(updated);
+                        if (updated.Quality != current.Quality)
+                        {
+                            encoder.Dispose();
+                            encoder = new JpegEncoder(updated.Quality);
+                        }
+                        current = updated;
+                        Log.Write($"[capture] parametri aggiornati: {_settings} " +
+                                  $"({capturer.TargetWidth}x{capturer.TargetHeight})");
+                    }
+
+                    if (monitorCheck.ElapsedMilliseconds >= 5000)
+                    {
+                        monitorCheck.Restart();
+                        ReconcileMonitor(current, Rebuild);
+                    }
+
+                    stopwatch.Restart();
+                    Bitmap? bitmap;
+                    try
+                    {
+                        bitmap = capturer.Capture(current.FrameIntervalMs);
+                    }
+                    catch (Exception ex)
+                    {
+                        // Cattura fallita (cambio risoluzione, sessione bloccata, UAC in primo
+                        // piano, o la duplicazione DXGI persa per cambio al desktop sicuro/blocco
+                        // sessione/reset driver): si ricostruisce il capturer, ma non a ogni giro -
+                        // al massimo ogni 3s, altrimenti un fallimento persistente lo terrebbe
+                        // occupato in un loop di ricostruzioni costose invece che aspettare e basta.
+                        // ScreenSourceFactory riprova DXGI e ripiega su GDI se serve, da sola.
+                        Log.Write($"[capture] frame saltato: {ex.Message}");
+                        var now = clock.ElapsedMilliseconds;
+                        if (now - lastRebuildMs >= 3000)
+                        {
+                            lastRebuildMs = now;
+                            Rebuild(current);
+                        }
+                        token.WaitHandle.WaitOne(200);
+                        continue;
+                    }
+                    stopwatch.Stop();
+
+                    if (bitmap == null)
+                    {
+                        // Solo DXGI puo' restituirlo: nessun cambiamento sullo schermo entro il
+                        // timeout, non e' un errore. Si evita di ricodificare e ripubblicare lo
+                        // stesso frame di prima - ci pensa PublishKeepAlive quando il silenzio
+                        // si allunga troppo perche' il client possa distinguerlo da una caduta.
+                        Pace();
+                        continue;
+                    }
+
+                    byte[] jpeg;
+                    try
+                    {
+                        jpeg = encoder.Encode(bitmap);
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Write($"[capture] frame saltato: {ex.Message}");
+                        token.WaitHandle.WaitOne(200);
+                        continue;
+                    }
+
+                    Publish(jpeg);
+
+                    framesInWindow++;
+                    msInWindow += stopwatch.ElapsedMilliseconds;
+                    bytesInWindow += jpeg.Length;
+
+                    if (report.ElapsedMilliseconds >= 5000)
+                    {
+                        var avgMs = msInWindow / (double)framesInWindow;
+                        var fps = framesInWindow * 1000.0 / report.ElapsedMilliseconds;
+                        var mbps = bytesInWindow * 8.0 / report.ElapsedMilliseconds / 1000.0;
+                        Fps = fps;
+                        Log.Write(
+                            $"[capture] {fps:F1} fps effettivi · {avgMs:F1} ms/frame · " +
+                            $"{bytesInWindow / framesInWindow / 1024} KB/frame · {mbps:F1} Mbit/s · " +
+                            $"{Volatile.Read(ref _subscribers)} client");
+                        report.Restart();
+                        framesInWindow = msInWindow = bytesInWindow = 0;
+                    }
+
                     Pace();
-                    continue;
                 }
-
-                byte[] jpeg;
-                try
+                catch (Exception ex) when (!token.IsCancellationRequested)
                 {
-                    jpeg = encoder.Encode(bitmap);
+                    // Rete di sicurezza per tutto quello che sta fuori dai due try mirati qui
+                    // sopra: enumerazione dei monitor, ricostruzione del capturer, pubblicazione.
+                    // Prima un'eccezione qui usciva dal while e il thread moriva in silenzio,
+                    // lasciando il server vivo e lo stream fermo per sempre.
+                    Log.Write($"[capture] errore nel ciclo: {ex.Message}");
+                    token.WaitHandle.WaitOne(500);
                 }
-                catch (Exception ex)
-                {
-                    Log.Write($"[capture] frame saltato: {ex.Message}");
-                    token.WaitHandle.WaitOne(200);
-                    continue;
-                }
-
-                Publish(new Frame(jpeg, ++frameId));
-
-                framesInWindow++;
-                msInWindow += stopwatch.ElapsedMilliseconds;
-                bytesInWindow += jpeg.Length;
-
-                if (report.ElapsedMilliseconds >= 5000)
-                {
-                    var avgMs = msInWindow / (double)framesInWindow;
-                    var fps = framesInWindow * 1000.0 / report.ElapsedMilliseconds;
-                    var mbps = bytesInWindow * 8.0 / report.ElapsedMilliseconds / 1000.0;
-                    Fps = fps;
-                    Log.Write(
-                        $"[capture] {fps:F1} fps effettivi · {avgMs:F1} ms/frame · " +
-                        $"{bytesInWindow / framesInWindow / 1024} KB/frame · {mbps:F1} Mbit/s · " +
-                        $"{Volatile.Read(ref _subscribers)} client");
-                    report.Restart();
-                    framesInWindow = msInWindow = bytesInWindow = 0;
-                }
-
-                Pace();
             }
         }
         finally
@@ -217,6 +306,18 @@ public sealed class FrameBroker : IDisposable
             encoder.Dispose();
             if (fineTimer) TimeEndPeriod(1);
         }
+    }
+
+    /// <summary>
+    /// Ripubblica l'ultimo frame se il silenzio si e' fatto troppo lungo. Riusa l'array gia'
+    /// codificato: nessuna cattura, nessuna codifica, solo i byte che tornano sul filo.
+    /// </summary>
+    private void PublishKeepAlive()
+    {
+        var last = Volatile.Read(ref _latest);
+        if (last == null) return;
+        if (Environment.TickCount64 - Volatile.Read(ref _lastPublishTicks) < KeepAliveMs) return;
+        Publish(last.Jpeg);
     }
 
     private void UpdateDimensions(IScreenSource capturer)
@@ -235,22 +336,32 @@ public sealed class FrameBroker : IDisposable
     /// scaling DPI cambiato). Chiamato ogni ~5s, non a ogni frame: MonitorEnumerator.Enumerate()
     /// e' economico ma non gratis.
     /// </summary>
-    private void ReconcileMonitor(LiveSettings.Snapshot current, ref IScreenSource capturer)
+    private void ReconcileMonitor(LiveSettings.Snapshot current, Action<LiveSettings.Snapshot> rebuild)
     {
         var monitors = MonitorEnumerator.Enumerate();
 
-        if (current.TargetMonitorKey != null)
+        static bool Attached(IEnumerable<MonitorInfo> monitors, string key) =>
+            monitors.Any(m => m.AttachedToDesktop && string.Equals(m.DeviceName, key, StringComparison.OrdinalIgnoreCase));
+
+        if (current.TargetMonitorKey != null && !Attached(monitors, current.TargetMonitorKey))
         {
-            var stillAttached = monitors.Any(m => m.AttachedToDesktop &&
-                string.Equals(m.DeviceName, current.TargetMonitorKey, StringComparison.OrdinalIgnoreCase));
-            if (!stillAttached)
-            {
-                Log.Write($"[capture] il monitor scelto ({current.TargetMonitorKey}) non e' piu' collegato — torno al primario");
-                // Bump di Version: il confronto gia' esistente al giro successivo ricostruisce
-                // la cattura, stesso percorso di un client che cambia i parametri.
-                _settings.Apply(scale: null, fps: null, quality: null, clearTargetMonitor: true);
-                return;
-            }
+            Log.Write($"[capture] il monitor scelto ({current.TargetMonitorKey}) non e' piu' collegato — torno al primario");
+            // Bump di Version: il confronto gia' esistente al giro successivo ricostruisce
+            // la cattura, stesso percorso di un client che cambia i parametri. La preferenza
+            // resta registrata in LiveSettings, cosi' la si puo' riprendere se il monitor torna.
+            _settings.FallBackToPrimary();
+            return;
+        }
+
+        // Il monitor preferito era sparito e ora e' tornato (il driver virtuale si reinstalla,
+        // il cavo si riattacca): ci si riaggancia da soli, altrimenti la scelta fatta dal tray
+        // andrebbe rifatta a mano ogni volta.
+        if (current.TargetMonitorKey == null && _settings.PreferredMonitorKey != null
+            && Attached(monitors, _settings.PreferredMonitorKey))
+        {
+            Log.Write($"[capture] il monitor preferito ({_settings.PreferredMonitorKey}) e' tornato — ci torno sopra");
+            _settings.RestorePreferredMonitor();
+            return;
         }
 
         // Stesso monitor di prima, ma le sue dimensioni/posizione non sono piu' quelle con cui
@@ -263,20 +374,25 @@ public sealed class FrameBroker : IDisposable
             : monitors.FirstOrDefault(m => string.Equals(m.DeviceName, current.TargetMonitorKey, StringComparison.OrdinalIgnoreCase));
 
         if (active == null) return;
-        if (active.Width == capturer.SourceWidth && active.Height == capturer.SourceHeight
-            && active.Left == capturer.OffsetX && active.Top == capturer.OffsetY)
+        if (active.Width == SourceWidth && active.Height == SourceHeight
+            && active.Left == TargetOffsetX && active.Top == TargetOffsetY)
             return;
 
         Log.Write($"[capture] risoluzione del monitor cambiata a runtime " +
-                  $"({capturer.SourceWidth}x{capturer.SourceHeight} → {active.Width}x{active.Height}) — ricostruisco");
-        capturer.Dispose();
-        capturer = ScreenSourceFactory.Create(current.Scale, current.PreferGdi, MonitorEnumerator.Resolve(current.TargetMonitorKey));
-        UpdateDimensions(capturer);
+                  $"({SourceWidth}x{SourceHeight} → {active.Width}x{active.Height}) — ricostruisco");
+        rebuild(current);
     }
 
-    private void Publish(Frame frame)
+    /// <summary>
+    /// L'identificativo continua a crescere anche se il ciclo di cattura viene riavviato dal
+    /// watchdog: i client scartano i frame con l'Id gia' visto, e ripartire da zero glieli
+    /// farebbe buttare tutti.
+    /// </summary>
+    private void Publish(byte[] jpeg)
     {
+        var frame = new Frame(jpeg, Interlocked.Increment(ref _frameId));
         Volatile.Write(ref _latest, frame);
+        Volatile.Write(ref _lastPublishTicks, Environment.TickCount64);
         var waiters = Interlocked.Exchange(ref _next, new TaskCompletionSource<Frame>(TaskCreationOptions.RunContinuationsAsynchronously));
         waiters.TrySetResult(frame);
     }

@@ -171,6 +171,7 @@ public sealed class TrayIcon : IDisposable
     {
         _settings.Apply(scale: null, fps: null, quality: null, preferGdi: !_settings.PreferGdi);
         _compatibility.Checked = _settings.PreferGdi;
+        Remember();
     }
 
     private void RebuildScreenMenu()
@@ -199,7 +200,15 @@ public sealed class TrayIcon : IDisposable
             _settings.Apply(scale: null, fps: null, quality: null, clearTargetMonitor: true);
         else
             _settings.Apply(scale: null, fps: null, quality: null, targetMonitorKey: deviceName);
+        Remember();
     }
+
+    /// <summary>
+    /// Le scelte fatte da questo menu descrivono la macchina, non la sessione: vanno ritrovate
+    /// al login successivo. Il salvataggio sta qui e non dentro LiveSettings perche' li' si
+    /// scrive sotto lock, dal thread che serve le richieste HTTP.
+    /// </summary>
+    private void Remember() => SettingsStore.Save(_settings.PreferredMonitorKey, _settings.PreferGdi);
 
     private void CopyAddress()
     {
