@@ -34,6 +34,12 @@ public sealed class DuplicationCapturer : IScreenSource
     private readonly Bitmap _scaled;
     private readonly Graphics _scaledGraphics;
 
+    /// <summary>Dove sta il cursore gia' disegnato su _full: l'area da rimettere a posto.</summary>
+    private CursorOverlay.Drawn _lastCursor;
+
+    /// <summary>Finche' e' falso la staging e' vuota e la copia parziale non avrebbe senso.</summary>
+    private bool _hasFrame;
+
     public string Name => "Desktop Duplication (DXGI)";
 
     public int SourceWidth { get; }
@@ -174,7 +180,7 @@ public sealed class DuplicationCapturer : IScreenSource
 
     public Bitmap? Capture(int timeoutMs = 100)
     {
-        var result = _duplication.AcquireNextFrame((uint)timeoutMs, out _, out var resource);
+        var result = _duplication.AcquireNextFrame((uint)timeoutMs, out var info, out var resource);
         if (result == Vortice.DXGI.ResultCode.WaitTimeout)
         {
             // Nessun cambiamento sullo schermo entro il tempo concesso: non e' un errore.
@@ -182,15 +188,34 @@ public sealed class DuplicationCapturer : IScreenSource
         }
         result.CheckError();
 
+        // LastPresentTime a zero significa che il desktop non e' cambiato: la duplicazione ha
+        // consegnato il frame solo perche' si e' mosso il puntatore. E' il caso dominante mentre
+        // si comanda il PC dal tablet, e ricopiare per intero la texture (5,7 MB a 1600x900,
+        // piu' il trasferimento sulla GPU) per cambiare di posto una freccia da 32 pixel e'
+        // lavoro sprecato.
+        var desktopChanged = info.LastPresentTime != 0 || !_hasFrame;
+
         try
         {
-            using (resource)
-            using (var texture = resource.QueryInterface<ID3D11Texture2D>())
+            if (desktopChanged)
             {
-                _context.CopyResource(_staging, texture);
-            }
+                using (resource)
+                using (var texture = resource.QueryInterface<ID3D11Texture2D>())
+                {
+                    _context.CopyResource(_staging, texture);
+                }
 
-            CopyToBitmap();
+                CopyRegion(new Rectangle(0, 0, SourceWidth, SourceHeight));
+                _hasFrame = true;
+            }
+            else
+            {
+                resource.Dispose();
+                // Il cursore precedente e' stato disegnato *sopra* i pixel del desktop: senza
+                // rimetterli a posto resterebbe una scia di frecce. La texture di staging
+                // contiene ancora il frame pulito, quindi bastano le righe di quel rettangolo.
+                CopyRegion(_lastCursor.Bounds);
+            }
         }
         finally
         {
@@ -199,7 +224,13 @@ public sealed class DuplicationCapturer : IScreenSource
 
         // La duplicazione esclude il cursore hardware dal frame: va disegnato a mano, come in
         // ScreenCapturer, altrimenti chi comanda il mouse dal tablet non vede dove sta cliccando.
-        CursorOverlay.Draw(_fullGraphics, OffsetX, OffsetY);
+        var cursor = CursorOverlay.Draw(_fullGraphics, OffsetX, OffsetY);
+        var cursorMoved = cursor != _lastCursor;
+        _lastCursor = cursor;
+
+        // Desktop fermo e puntatore fermo: il frame sarebbe identico al precedente. Vale come
+        // un timeout — il client resta sull'ultimo frame e il broker non ricodifica nulla.
+        if (!desktopChanged && !cursorMoved) return null;
 
         if (TargetWidth == SourceWidth && TargetHeight == SourceHeight) return _full;
 
@@ -208,21 +239,23 @@ public sealed class DuplicationCapturer : IScreenSource
     }
 
     /// <summary>
-    /// Porta i pixel dalla texture di staging al bitmap GDI+. Si copia riga per riga perche'
-    /// il passo della texture non coincide quasi mai con quello del bitmap.
+    /// Porta i pixel di un'area dalla texture di staging al bitmap GDI+. Si copia riga per riga
+    /// perche' il passo della texture non coincide quasi mai con quello del bitmap.
     /// </summary>
-    private unsafe void CopyToBitmap()
+    private unsafe void CopyRegion(Rectangle area)
     {
+        area = Rectangle.Intersect(area, new Rectangle(0, 0, SourceWidth, SourceHeight));
+        if (area.Width <= 0 || area.Height <= 0) return;
+
         var source = _context.Map(_staging, 0, MapMode.Read, Vortice.Direct3D11.MapFlags.None);
-        var destination = _full.LockBits(
-            new Rectangle(0, 0, SourceWidth, SourceHeight), ImageLockMode.WriteOnly, _full.PixelFormat);
+        var destination = _full.LockBits(area, ImageLockMode.WriteOnly, _full.PixelFormat);
 
         try
         {
-            var bytesPerRow = SourceWidth * 4;
-            for (var y = 0; y < SourceHeight; y++)
+            var bytesPerRow = area.Width * 4;
+            for (var y = 0; y < area.Height; y++)
             {
-                var from = source.DataPointer + y * (int)source.RowPitch;
+                var from = source.DataPointer + (area.Top + y) * (int)source.RowPitch + area.Left * 4;
                 var to = destination.Scan0 + y * destination.Stride;
                 Buffer.MemoryCopy((void*)from, (void*)to, bytesPerRow, bytesPerRow);
             }

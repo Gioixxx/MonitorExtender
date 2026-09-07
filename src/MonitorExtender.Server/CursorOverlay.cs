@@ -14,16 +14,24 @@ namespace MonitorExtender.Server;
 internal static class CursorOverlay
 {
     /// <summary>
+    /// Dove e cosa e' stato disegnato. Serve a chi vuole rimettere a posto quell'area senza
+    /// ricopiare l'intero frame: <see cref="Bounds"/> e' il rettangolo coperto,
+    /// <see cref="Cursor"/> distingue un cursore che ha cambiato forma restando fermo.
+    /// Bounds vuoto significa nessun disegno (puntatore nascosto o fuori dal monitor).
+    /// </summary>
+    public readonly record struct Drawn(Rectangle Bounds, nint Cursor);
+
+    /// <summary>
     /// offsetX/offsetY sono l'angolo del monitor catturato in coordinate del desktop virtuale
     /// (vedi IScreenSource.OffsetX/Y): GetCursorInfo riporta sempre coordinate del desktop
     /// intero, quindi vanno sottratte per finire nello spazio locale del bitmap catturato.
     /// Zero per il primario, dove desktop virtuale e bitmap catturato coincidono.
     /// </summary>
-    public static void Draw(Graphics graphics, int offsetX = 0, int offsetY = 0)
+    public static Drawn Draw(Graphics graphics, int offsetX = 0, int offsetY = 0)
     {
         var cursor = new CursorInfo { cbSize = Marshal.SizeOf<CursorInfo>() };
-        if (!GetCursorInfo(out cursor) || cursor.flags != CursorShowing) return;
-        if (!GetIconInfo(cursor.hCursor, out var iconInfo)) return;
+        if (!GetCursorInfo(out cursor) || cursor.flags != CursorShowing) return default;
+        if (!GetIconInfo(cursor.hCursor, out var iconInfo)) return default;
 
         try
         {
@@ -40,6 +48,9 @@ internal static class CursorOverlay
             {
                 graphics.ReleaseHdc(hdc);
             }
+
+            var size = MeasureIcon(iconInfo);
+            return new Drawn(new Rectangle(x, y, size.Width, size.Height), cursor.hCursor);
         }
         finally
         {
@@ -49,8 +60,40 @@ internal static class CursorOverlay
         }
     }
 
+    /// <summary>
+    /// Dimensione reale dell'icona, chiesta alla bitmap che la contiene. La misura standard di
+    /// sistema (SM_CXCURSOR) sarebbe piu' semplice ma sbaglia sui cursori ingranditi e su
+    /// quelli personalizzati, e un rettangolo troppo piccolo lascerebbe sullo schermo la coda
+    /// del cursore precedente. Un cursore monocromatico non ha hbmColor: la sua maschera
+    /// contiene AND e XOR impilate, quindi vale la meta' dell'altezza.
+    /// </summary>
+    private static Size MeasureIcon(IconInfo icon)
+    {
+        var handle = icon.hbmColor != nint.Zero ? icon.hbmColor : icon.hbmMask;
+        if (handle == nint.Zero || GetObject(handle, Marshal.SizeOf<Bitmap32>(), out var bitmap) == 0)
+            return new Size(GetSystemMetrics(SmCxCursor), GetSystemMetrics(SmCyCursor));
+
+        var height = icon.hbmColor != nint.Zero ? bitmap.bmHeight : bitmap.bmHeight / 2;
+        return new Size(bitmap.bmWidth, height);
+    }
+
     private const int CursorShowing = 1;
     private const uint DiNormal = 0x0003;
+    private const int SmCxCursor = 13;
+    private const int SmCyCursor = 14;
+
+    /// <summary>I primi campi di BITMAP: bastano larghezza e altezza.</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Bitmap32
+    {
+        public int bmType;
+        public int bmWidth;
+        public int bmHeight;
+        public int bmWidthBytes;
+        public ushort bmPlanes;
+        public ushort bmBitsPixel;
+        public nint bmBits;
+    }
 
     [StructLayout(LayoutKind.Sequential)]
     private struct CursorInfo
@@ -83,4 +126,10 @@ internal static class CursorOverlay
 
     [DllImport("gdi32.dll")]
     private static extern bool DeleteObject(nint hObject);
+
+    [DllImport("gdi32.dll", EntryPoint = "GetObjectW")]
+    private static extern int GetObject(nint hObject, int size, out Bitmap32 result);
+
+    [DllImport("user32.dll")]
+    private static extern int GetSystemMetrics(int index);
 }
