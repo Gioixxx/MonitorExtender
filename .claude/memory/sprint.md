@@ -93,7 +93,50 @@ oltre il bordo destro del primario verso `DISPLAY5` **funziona correttamente**, 
 dall'utente. Nessuna modifica di codice necessaria — solo redeploy. Dettagli in [[decisions]].
 Gap di processo aperto in [[tech-debt]]: non esiste ancora uno script che aggiorni la copia
 installata da una build locale, quindi il rischio si ripresenta a ogni test futuro dopo un
-riavvio del PC.
+riavvio del PC. **Chiuso il 2026-09-07** da `tools/dev-deploy.ps1` — vedi la sezione qui sotto.
+
+## Prestazioni e affidabilità — chiuso, 2026-09-07
+Prima lettura sistematica dell'intera pipeline (cattura → encode → HTTP → parser → decode →
+disegno) fatta a freddo, invece che reagendo a un sintomo. Ne sono usciti **10 punti**, tutti
+implementati e verificati sul tablet reale. Tre commit: `9ed844f` (affidabilità), `ad35f26`
+(DXGI), `5d3b21a` (client Android). 14 file, +835/−184.
+
+**Affidabilità (7):**
+- [x] **Lo stream non tace più a schermo fermo** — il più importante: con DXGI un desktop
+      immobile non produce frame, quindi nessun byte raggiungeva il socket e il client cadeva sul
+      proprio `readTimeout` da 10 s. Spiega riconnessioni che si sarebbero attribuite alla rete.
+- [x] Il ciclo di cattura non muore più in silenzio (`try/catch` generale + watchdog)
+- [x] Con DXGI non disponibile non si ricostruisce più un `ID3D11Device` ogni 3 s (gate di 60 s)
+- [x] Il monitor scelto non si perde più se sparisce: ci si riaggancia quando ricompare
+- [x] Monitor e modalità compatibilità sopravvivono al riavvio (`SettingsStore`)
+- [x] `/input` ristretto al loopback vero (`IPAddress.IsLoopback`, non `IsLocal`)
+- [x] Il registro non si allaga più: messaggi ripetuti contati, file tenuto aperto
+
+**Prestazioni (3):**
+- [x] Una sola `WriteAsync` per frame invece di tre chunk HTTP per client
+- [x] DXGI: niente copia integrale quando cambia solo il puntatore — **1,8 vs 2,6 ms/frame**
+- [x] Android: lettura e decodifica disaccoppiate, pool di 3 buffer, coda che scarta gli arretrati
+
+**Verificato sul tablet** (HONOR Pad 10, via cavo e via WiFi): attesa massima fra frame
+**2040 ms** a schermo fermo; **100 s senza una riconnessione**; **350 frame senza corruzione**
+con 3 client insieme; `/input` 204 da loopback e 403 dalla LAN; nessuna scia del cursore su un
+percorso a zig-zag; unit test Android verdi.
+
+**Debito chiuso:** `tools/dev-deploy.ps1` aggiorna la copia in `%LOCALAPPDATA%` dalla build del
+repo — era la voce aperta dal 2026-08-26, usata quattro volte nella sessione stessa.
+
+**Rimasto fuori, per scelta o per impossibilità:**
+- Il **picco di latenza lato client** non è stato misurato prima/dopo: serve l'overlay
+  statistiche aperto sotto carico, e il gesto a tre dita non è simulabile via `adb`. Via WiFi
+  basta un tocco: il numero da guardare è `picco ms`.
+- Il **"prima" del keep-alive non è stato riprodotto** sul campo — vedi [[decisions]].
+- Scalare sulla GPU e usare i dirty rect di DXGI restano opzioni aperte, entrambe valutate e
+  rimandate dopo la misura.
+- Cinque nuove voci in [[tech-debt]], di cui una Media (il server .NET non ha alcun test
+  automatico) e quattro Bassa.
+
+**Da ripulire prima di prove sulla pubblicazione:** sul tablet è installato l'APK **debug** come
+`com.Monitor_Extender`, accanto alla vecchia `io.github.gioixxx.monitorextender`.
 
 ## Bloccato da fuori
 - [nessun blocco esterno al momento]
@@ -106,6 +149,13 @@ riavvio del PC.
   ancora non iniziata. Dettagli in [[decisions]].
 
 ## Corretto di recente
+- **2026-09-07 — lo stream taceva a schermo fermo e il tablet si riconnetteva da solo.** Con
+  Desktop Duplication un desktop immobile non produce frame: nessun byte raggiungeva il socket e
+  il client cadeva sul proprio `readTimeout` da 10 s, con un sintomo che sembrava di rete. Ora
+  l'ultimo frame viene ripubblicato dopo 2 s (costo zero: l'array è già codificato). Insieme:
+  il ciclo di cattura non può più morire in silenzio, `/input` accetta solo il loopback vero, e
+  monitor e modalità compatibilità sopravvivono al riavvio. Vedi la sezione "Prestazioni e
+  affidabilità" sopra e [[decisions]].
 - **2026-08-26 — trascinamento finestre sul secondo schermo "non funzionava": era l'exe
   installato, fermo al 10 agosto.** Vedi sezione "Secondo schermo" sopra per i dettagli.
 - **2026-08-10 — `android/gradlew` mancante dal repo, CI Android sempre rossa su ubuntu-latest.**

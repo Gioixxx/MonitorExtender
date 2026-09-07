@@ -41,3 +41,24 @@ Pattern e regole specifiche del progetto. Workaround che generano debito → [[t
   (`tools/test-stream.ps1`) e test dal browser del telefono.
 - **Perché diverge:** non diverge, è l'applicazione stretta di `workflows/iterative-dev.md` a
   un progetto dove il "test unitario" direbbe poco: quello che conta è il flusso di byte.
+
+### Una misura di prestazioni vale solo contro se stessa
+- **Contesto:** ogni volta che si afferma che una modifica ha reso qualcosa più veloce.
+- **Regola:** il confronto si fa **A/B nello stesso ambiente e a pochi minuti di distanza**,
+  disattivando la modifica (una riga commentata, una condizione forzata), ricompilando,
+  rideployando con `tools/dev-deploy.ps1` e ripetendo esattamente la stessa prova. Non si
+  confrontano mai due sessioni diverse, né una misura di oggi con un numero scritto in memoria
+  settimane fa.
+- **Esempio:** per l'ottimizzazione DXGI del 2026-09-07, `var desktopChanged = true;` al posto
+  della condizione vera, `dev-deploy.ps1`, stesso movimento del mouse generato dallo stesso
+  script, stessa lettura di `[capture] … ms/frame`.
+- **Perché diverge:** in questo progetto il costo di cattura dipende da **quanto sta cambiando
+  lo schermo**, che è la variabile meno controllabile di tutte. Nella stessa sessione la prima
+  lettura sembrava dare un miglioramento di 8× (15 → 1,8 ms/frame): erano due momenti diversi,
+  e in mezzo il desktop aveva smesso di aggiornarsi. Il confronto A/B corretto dava −30%
+  (2,6 → 1,8 ms). Lo stesso vale per il resto della misura: `--compare` va lanciato a server
+  fermo perché due catture concorrenti dello stesso schermo si ostacolano — cautela già
+  registrata in [[decisions]] il 2026-07-28 e ancora valida.
+- **Corollario:** se una prova sul campo non riesce a riprodurre il "prima", si scrive che non
+  ci si è riusciti. Il keep-alive del 2026-09-07 è verificato solo nel verso positivo, ed è
+  annotato così in [[decisions]].

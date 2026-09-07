@@ -1,7 +1,7 @@
 ---
 type: memory
 tags: [memory, index]
-updated: 2026-08-26
+updated: 2026-09-07
 ---
 
 # MonitorExtender — .NET 8 (server) + Android/Kotlin (viewer)
@@ -10,14 +10,18 @@ updated: 2026-08-26
 **Stack:** .NET 8 console Windows · GDI+/DXGI · HttpListener · Android Kotlin
 **Sprint:** Rilascio 1.0 (bloccato su Play Console, solo utente) + Secondo schermo (extended
 desktop, Fase A-E fatte; resta solo da verificare con un'installazione reale il click-through
-del driver in Fase D)  **Aggiornamento:** 2026-08-26
+del driver in Fase D). Prestazioni e affidabilità chiuse il 2026-09-07.
+**Aggiornamento:** 2026-09-07
 
 ## Contesto
-MVP di mirroring MJPEG PC → Android chiuso da tempo (v1.0.0 pubblicata su GitHub). In corso in
-parallelo: pubblicazione Play Store (bloccata su passi manuali dell'utente in Play Console) e una
-nuova modalità "secondo schermo" vero (extended desktop, non solo mirroring) tramite un driver di
-visualizzazione indiretta di terze parti — vedi [[sprint]] per lo stato dettagliato e [[decisions]]
-per le scelte tecniche. H.264/Desktop Duplication per l'app Android resta parcheggiato.
+MVP di mirroring MJPEG PC → Android chiuso da tempo (v1.0.0 pubblicata su GitHub, v1.1.0 con il
+secondo schermo). In corso in parallelo: pubblicazione Play Store (bloccata su passi manuali
+dell'utente in Play Console) e la modalità "secondo schermo" vero (extended desktop, non solo
+mirroring) tramite un driver di visualizzazione indiretta di terze parti — vedi [[sprint]] per lo
+stato dettagliato e [[decisions]] per le scelte tecniche. H.264/MediaCodec per l'app Android
+resta parcheggiato; Desktop Duplication lato server è invece in produzione dal 2026-08-05.
+Il 2026-09-07 la pipeline è stata rivista a freddo per prestazioni e affidabilità: 10 punti,
+tutti chiusi e misurati sul tablet.
 
 ## File memoria (carica su richiesta)
 > `@file.md` = import Claude · `[[file]]` = wikilink Obsidian (graph). Tieni entrambi.
@@ -46,8 +50,19 @@ per le scelte tecniche. H.264/Desktop Duplication per l'app Android resta parche
   Il costo per frame sale da 22.7 a ~31 ms quando la rete lavora, comunque sotto i 50 ms di budget.
 - **Clean Architecture a 4 layer deliberatamente disattesa** su questo progetto: vedi
   [[conventions]].
+- **Uno stream MJPEG che tace è indistinguibile da una rete caduta.** Con Desktop Duplication un
+  desktop immobile non produce frame — è corretto — ma senza byte sul filo il client Android cade
+  sul suo `readTimeout` da 10 s e si riconnette, con un sintomo che sembra di rete. Risolto con la
+  ripubblicazione dell'ultimo frame ogni 2 s. Vale come regola generale del progetto: qualsiasi
+  ottimizzazione che riduca il traffico va confrontata con i timeout del client.
+- **Le misure di prestazioni vanno fatte A/B nello stesso momento**, disattivando la modifica e
+  rideployando: il costo di cattura dipende da quanto sta cambiando lo schermo, che è la
+  variabile meno controllabile. Vedi [[conventions]].
 - **Prima di dire "non funziona", controlla quale exe gira davvero.** L'avvio automatico rilancia
   sempre `%LOCALAPPDATA%\MonitorExtender\MonitorExtender.Server.exe`, che **non si aggiorna da
-  sola** quando si committa codice nel repo — serve un redeploy manuale (`tools/publish-server.ps1`
-  + sostituzione dell'exe). Confronta `/info` (campo `"monitor"` presente?) con `LastWriteTime`
-  dell'exe installato prima di indagare un "bug" nel codice. Vedi [[decisions]], [[tech-debt]].
+  sola** quando si committa codice nel repo. Dal 2026-09-07 il redeploy è un comando solo:
+  **`powershell -File tools\dev-deploy.ps1`** (ferma, compila, sostituisce, riavvia;
+  `-NoRestart` lo lascia fermo, come vogliono `--probe` e `--compare`). `publish-server.ps1`
+  serve invece a preparare l'archivio di release, non a questo. Confronta `/info` con
+  `LastWriteTime` dell'exe installato prima di indagare un "bug" nel codice.
+  Vedi [[decisions]], [[tech-debt]].

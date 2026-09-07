@@ -593,3 +593,145 @@ Registro scelte tecniche con motivazioni.
 - **Alternative:** `com.monitorextender` (tutto minuscolo, preferenza espressa il 2026-08-26 ma
   mai applicata e poi non confermata il 27) — vedi sopra.
 - **Impatto:** `android/app/build.gradle.kts` (applicato il 2026-08-27), `docs/play-store.md`.
+
+### Lo stream deve parlare anche quando non ha niente da dire
+- **Data:** 2026-09-07
+- **Decisione:** `FrameBroker` ripubblica l'ultimo frame quando sono passati 2 secondi
+  dall'ultima pubblicazione e c'è almeno un client collegato (`KeepAliveMs`). Riusa l'array JPEG
+  già codificato, quindi non costa né cattura né encode: solo i byte che tornano sul filo.
+- **Perché:** con Desktop Duplication un desktop immobile **non produce frame** — `Capture`
+  restituisce `null` ed è il comportamento corretto, non un errore. Ma allora nessun byte
+  raggiunge il socket, e il client Android ha `readTimeout(10, SECONDS)`: dopo dieci secondi di
+  schermo fermo (un documento a tutto schermo, un video in pausa, una finestra ferma sul monitor
+  virtuale) scatta `SocketTimeoutException`, l'app entra nel ramo di errore e si riconnette con
+  backoff. Il sintomo — riconnessioni periodiche quando *non* si tocca nulla — sembra un problema
+  di rete ed è invece l'assenza di traffico. **Riguarda solo DXGI:** con GDI ogni giro produce
+  comunque un frame, ed è per questo che il difetto non era mai emerso in modalità compatibilità.
+- **Perché 2 secondi:** deve stare comodamente sotto i 10 s del client lasciando margine a una
+  rete lenta, e sopra l'intervallo di cattura (33-50 ms) per non interferire con la cadenza
+  normale. Il costo è ~57 KB ogni 2 s a schermo fermo, cioè nulla.
+- **Alternative:** alzare il `readTimeout` lato Android — scartato: sposta la soglia senza
+  togliere il silenzio, e un client che non riceve nulla per un minuto non ha modo di distinguere
+  un server vivo da uno morto. Inviare una parte multipart vuota come keep-alive — scartato:
+  cambierebbe il contratto `/stream` e il parser Android, per risparmiare 57 KB ogni 2 s.
+- **Misurato:** su un monitor fermo, attesa massima fra due frame **2040 ms** con 15 frame in
+  25 secondi (`tools/test-stream.ps1`, a cui è stata aggiunta la misura del picco proprio per
+  questo). Sul tablet, 100 secondi di sessione senza una riconnessione.
+- **Nota onesta sulla verifica:** il "prima" non è stato riprodotto sul campo. Il monitor
+  virtuale usato come banco di prova riceve comunque un frame ogni ~2 s anche senza la
+  correzione, quindi lì il difetto non si manifesta; è stato accertato leggendo il codice, e la
+  garanzia è stata verificata solo nel verso positivo.
+- **Impatto:** `FrameBroker.cs` (`PublishKeepAlive`, `_lastPublishTicks`), `tools/test-stream.ps1`.
+
+### Il ciclo di cattura ha una rete di sicurezza, ma non può essere risvegliato da fermo
+- **Data:** 2026-09-07
+- **Decisione:** il corpo del `while` di `CaptureLoop` è dentro un `try/catch` generale che
+  registra l'errore e continua; un thread watchdog separato ricrea il thread di cattura se lo
+  trova morto, e segnala nel registro se non pubblica da 15 s pur essendo vivo.
+- **Perché:** il `try/catch` copriva solo `Capture` ed `Encode`. Restavano scoperte
+  `ScreenSourceFactory.Create` (che lancia se il monitor scelto sparisce nell'istante in cui lo
+  si seleziona dal menu — caso concreto con il driver virtuale), `MonitorEnumerator.Enumerate`,
+  `UpdateDimensions` e `Publish`. Un'eccezione lì usciva dal ciclo e **terminava il thread**:
+  `Program.cs` non installa alcun handler globale e non guarda mai `IsAlive`, quindi il server
+  restava a rispondere su ogni endpoint con lo stream fermo per sempre e nessun errore visibile.
+- **Limite accettato:** se il thread si blocca *dentro* una chiamata nativa che non torna, il
+  watchdog può solo scriverlo nel registro — `Thread.Abort` non esiste in .NET Core e
+  interrompere codice nativo non è sicuro. Metà del problema è risolta, ed è quella osservabile.
+  Vedi [[tech-debt]].
+- **Dettaglio non ovvio:** l'identificativo dei frame (`_frameId`) è diventato un campo della
+  classe invece di una variabile locale del ciclo. Un thread ricreato ripartirebbe da 1, e
+  `WriteStreamAsync` scarta i frame con l'Id già visto: i client avrebbero buttato via tutto
+  fino a superare il vecchio conteggio.
+- **Impatto:** `FrameBroker.cs`.
+
+### Muovere il mouse non deve costare la copia dell'intero schermo
+- **Data:** 2026-09-07
+- **Decisione:** `DuplicationCapturer` legge `OutduplFrameInfo.LastPresentTime` (prima scartato
+  con `out _`). Quando vale zero il desktop non è cambiato e la duplicazione ha consegnato il
+  frame solo per il puntatore: si salta `CopyResource` e la copia integrale, e si rimettono a
+  posto **solo le righe del rettangolo occupato dal cursore precedente**, prese dalla texture di
+  staging che contiene ancora il frame pulito.
+- **La trappola, che rende la cosa meno banale di come sembra:** saltare la copia non basta.
+  Il cursore era stato disegnato *sopra* i pixel del desktop dentro `_full`, e finora era la
+  ricopia integrale a cancellarlo; senza ripristino resterebbe una scia di frecce lungo tutto il
+  percorso del mouse. Per questo `CursorOverlay.Draw` restituisce ora il rettangolo coperto e
+  l'handle del cursore (`Drawn`), misurando l'icona con `GetObject` sulla sua bitmap invece di
+  assumere `SM_CXCURSOR`: la misura di sistema sbaglia sui cursori ingranditi o personalizzati,
+  e un rettangolo troppo piccolo lascerebbe proprio quella coda.
+- **In più:** desktop fermo *e* puntatore fermo valgono ora come un timeout (`null`), quindi non
+  si ricodifica un JPEG identico al precedente.
+- **Guadagno reale, misurato A/B:** **1,8 ms/frame con, 2,6 ms/frame senza**, stessa prova
+  (tablet via cavo, 1600x900 q85, 30 fps richiesti, solo il mouse in movimento su desktop fermo).
+  Circa **−30%** sul costo di cattura; gli fps erano già al tetto di 30 in entrambi i casi. Meno
+  dell'atteso: su questa iGPU `CopyResource` + `Map` di 5,7 MB costano 1-2 ms, non i 5-10
+  ipotizzati. Verificato sul tablet che un percorso a zig-zag non lasci scie.
+- **Alternative:** scalare sulla GPU per non trasferire mai il frame intero — non affrontato:
+  richiede una pipeline D3D11 con shader, per un guadagno che dopo questa misura si stima piccolo.
+  Usare i dirty rect di `GetFrameDirtyRects` per copiare solo le regioni cambiate — resta aperta,
+  ma l'encode JPEG resterebbe comunque full-frame.
+- **Impatto:** `DuplicationCapturer.cs` (`CopyToBitmap` → `CopyRegion(Rectangle)`),
+  `CursorOverlay.cs`. `ScreenCapturer` (GDI) non è toccato: lì la ricopia integrale avviene
+  comunque a ogni frame.
+
+### Lato Android servono tre buffer, non due
+- **Data:** 2026-09-07
+- **Decisione:** lettura dello stream su una coroutine sua, decodifica e disegno su un'altra,
+  collegate da un `Channel(capacity = 1, onBufferOverflow = DROP_OLDEST)`. I buffer dei frame
+  girano in un pool di **tre**, e `MjpegStream.nextFrame` accetta ora il buffer da usare.
+- **Perché separare:** leggere, decodificare e disegnare erano un ciclo solo sullo stesso thread.
+  Per i 10-20 ms spesi a decodificare e disegnare il socket non veniva svuotato, i byte si
+  accumulavano nel buffer del kernel e — siccome MJPEG su TCP non scarta niente — quei frame
+  arretrati venivano comunque mostrati uno per uno: **la latenza cresceva e non rientrava** più
+  nemmeno quando la rete tornava veloce. Il drop lato server esiste già (`NextFrameAsync`
+  consegna il prossimo frame, non una coda) ma entra in gioco solo quando il buffer di invio è
+  pieno, cioè a valle di parecchi frame già accodati.
+- **Perché proprio tre:** uno in decodifica, uno in coda, uno in scrittura. Con due, il lettore
+  torna a scrivere sul buffer che il decodificatore sta ancora leggendo e l'immagine esce
+  strappata — errore commesso e corretto durante l'implementazione, prima di arrivare al codice
+  definitivo. Anche il frame scartato dalla coda restituisce il proprio buffer
+  (`onUndeliveredElement`), altrimenti il giro si svuoterebbe a ogni sorpasso e si tornerebbe ad
+  allocare per frame.
+- **Vincolo rispettato:** `nextFrame()` senza argomenti continua a riusare un buffer interno
+  solo, come prima. Non è cortesia: c'è un test (`riusa lo stesso buffer tra un frame e
+  l'altro`) che lo asserisce con `assertSame`, ed è stato quel test a impedire che il primo
+  tentativo — due buffer alternati dentro il parser — passasse inosservato.
+- **Non misurato:** il picco di latenza lato client prima/dopo. Servirebbe l'overlay statistiche
+  aperto sotto carico, e il gesto a tre dita non è simulabile via `adb`. Verificate integrità
+  (nessun frame strappato) e funzionamento via cavo e via WiFi su dispositivo reale.
+- **Impatto:** `MjpegStream.kt`, `ViewerActivity.kt`.
+
+### Persistono solo le impostazioni che descrivono la macchina
+- **Data:** 2026-09-07
+- **Decisione:** `SettingsStore` salva in `%LOCALAPPDATA%\MonitorExtender\settings.json`
+  **soltanto** il monitor scelto e la modalità compatibilità. Scale, fps e qualità restano
+  volatili come sempre.
+- **Perché la distinzione:** scale, fps e qualità si cambiano dalla query string di `/stream` e
+  descrivono la sessione di chi guarda — ricordarle significherebbe imporre al prossimo client i
+  numeri scelti dal precedente. Monitor e modalità compatibilità si scelgono dal menu dell'icona
+  di stato e descrivono la macchina: quale schermo trasmettere, quale sorgente funziona su questo
+  hardware. Senza persistenza il server ripartiva sul primario a ogni login, e chi usa il tablet
+  come secondo schermo doveva riselezionarlo ogni volta.
+- **Dove sta la scrittura:** in `TrayIcon`, non in `LiveSettings`. Lì si scrive sotto lock, dal
+  thread che serve le richieste HTTP: non è il posto per toccare il disco.
+- **Preferenza e monitor attivo sono due cose diverse:** `PreferredMonitorKey` è la scelta
+  dell'utente, `TargetMonitorKey` è quello che si sta catturando adesso. Se il monitor scelto
+  sparisce si ripiega sul primario (`FallBackToPrimary`) **senza** perdere la preferenza, e
+  `ReconcileMonitor` ci si riaggancia da solo appena ricompare — il caso tipico del driver
+  virtuale che si reinstalla. All'avvio vale la stessa regola: la chiave salvata viene ricordata
+  comunque, ma diventa attiva solo se quel monitor è collegato adesso.
+- **Impatto:** `SettingsStore.cs` (nuovo), `LiveSettings.cs`, `TrayIcon.cs`, `Program.cs`.
+
+### `/input` vuole il loopback vero, non `IsLocal`
+- **Data:** 2026-09-07
+- **Decisione:** il filtro di `HandleInputAsync` usa
+  `IPAddress.IsLoopback(context.Request.RemoteEndPoint?.Address)` invece di
+  `context.Request.IsLocal`.
+- **Perché:** `IsLocal` è vero anche quando l'indirizzo remoto **coincide con quello locale**
+  della connessione, non solo per il loopback. Su questa macchina, dove WSL e Hyper-V sono
+  installati e hanno già causato il problema della discovery che rispondeva con l'IP di un
+  adattatore virtuale (vedi la decisione del 2026-07-27), quella condizione può essere
+  soddisfatta da traffico che non arriva dal cavo. Il commento sopra il metodo diceva già "solo
+  loopback": la correzione allinea il codice a quello che dichiarava di fare.
+- **Verificato:** 204 da `127.0.0.1`, 403 dall'IP di LAN, controllo del mouse dal tablet via
+  `adb reverse` ancora funzionante (cursore spostato e riletto da `Cursor.Position`).
+- **Impatto:** `MjpegServer.cs`.
