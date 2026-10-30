@@ -2,13 +2,30 @@
 
 ## Librerie e moduli attivi
 
-<!-- claude-libs:modules:start (auto-generato — modifiche qui vengono rimosse al reconcile; aggiungi i moduli a workspace.json) -->
-@.claude/libs/CLAUDE.md
-@.claude/libs/arch/clean-arch.md
-@.claude/libs/arch/api-design.md
-@.claude/libs/stacks/dotnet.md
-@.claude/libs/snippets/dotnet-patterns.md
-@.claude/libs/workflows/iterative-dev.md
-@.claude/libs/workflows/testing.md
+<!-- consoleclaude:start (gestita da ConsoleClaude: le modifiche qui vengono sostituite; stack e moduli si cambiano dalla console) -->
+@.claude/consoleclaude/INDEX.md
+@.claude/consoleclaude/workflows/iterative-dev.md
+@.claude/consoleclaude/workflows/token-economics.md
+@.claude/consoleclaude/arch/clean-arch.md
+@.claude/consoleclaude/stacks/nestjs.md
+@.claude/consoleclaude/snippets/nestjs-patterns.md
+@.claude/consoleclaude/workflows/testing.md
+@.claude/consoleclaude/stacks/nextjs.md
+@.claude/consoleclaude/snippets/nextjs-patterns.md
+@.claude/consoleclaude/stacks/style-system.md
+@.claude/consoleclaude/stacks/angular.md
+@.claude/consoleclaude/snippets/angular-patterns.md
+@.claude/consoleclaude/stacks/fastapi.md
+@.claude/consoleclaude/snippets/fastapi-patterns.md
+@.claude/consoleclaude/stacks/react-native.md
+@.claude/consoleclaude/snippets/react-native-patterns.md
+@.claude/consoleclaude/stacks/go.md
+@.claude/consoleclaude/snippets/go-patterns.md
+@.claude/consoleclaude/stacks/security.md
+@.claude/consoleclaude/stacks/auth-patterns.md
+@.claude/consoleclaude/stacks/docker.md
+@.claude/consoleclaude/stacks/ci-cd.md
+@.claude/consoleclaude/stacks/database.md
+@.claude/consoleclaude/stacks/a11y.md
 @.claude/memory/MEMORY.md
-<!-- claude-libs:modules:end -->
+<!-- consoleclaude:end -->
