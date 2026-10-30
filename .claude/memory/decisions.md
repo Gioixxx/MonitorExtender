@@ -1,7 +1,7 @@
 ---
 type: decisions
 tags: [memory, architecture]
-updated: 2026-08-26
+updated: 2026-10-30
 ---
 
 # Decisioni Architetturali
@@ -75,7 +75,7 @@ Registro scelte tecniche con motivazioni.
   pubblicazione: cambiarlo dopo richiederebbe una scheda nuova, perdendo recensioni e
   installazioni. Per questo è stato fatto prima.
 - **Licenza MIT.** ⚠️ Il nome nel file `LICENSE` è "Giuseppe Mantello", preso da
-  `.claude/libs/CLAUDE.md`; l'indirizzo git è `mantellogioele@gmail.com`. **Da verificare.**
+  `.claude/libs/CLAUDE.md` (file della vecchia libreria claude-libs); l'indirizzo git è `mantellogioele@gmail.com`. **Da verificare.**
 - **Nome mantenuto "MonitorExtender"** pur facendo mirroring: la descrizione dello store lo
   chiarisce tre volte, perché è il primo motivo di recensioni negative.
 - **Chiave di firma mai nel repository:** `keystore.properties` e `*.jks` sono in `.gitignore`,
@@ -735,3 +735,13 @@ Registro scelte tecniche con motivazioni.
 - **Verificato:** 204 da `127.0.0.1`, 403 dall'IP di LAN, controllo del mouse dal tablet via
   `adb reverse` ancora funzionante (cursore spostato e riletto da `Cursor.Position`).
 - **Impatto:** `MjpegServer.cs`.
+
+### Libreria: da claude-libs a ConsoleClaude
+- **Data:** 2026-10-30
+- **Decisione:** `CLAUDE.md` importa solo i moduli di ConsoleClaude (`.claude/consoleclaude/`). I moduli della vecchia libreria claude-libs (`stacks/dotnet.md`, `arch/api-design.md`, snippet .NET) non sono più caricati nel contesto. Le 36 modifiche non committate di claude-libs 2.14.1 sono state scartate con `git restore`; backup fuori dal repo in `C:\tmp\` (`t0001-discarded.patch`, elenco, stat).
+- **Perché:** il progetto è una console .NET 8 di qualche centinaio di righe, senza database né CQRS. Le regole .NET (Clean Architecture a 4 layer, CQRS con mediatore, multi-tenant, EF Core) non si applicavano e occupavano il contesto a ogni turno. Decisione dell'utente. ConsoleClaude non ha uno stack .NET nel manifest.
+- **Alternative:** tenere claude-libs 2.14.1 con le sue modifiche: scartata, porta comandi, hook e contesto che non servono più.
+- **Cosa si perde:** nessuna regola .NET nel contesto. Le convenzioni REST di `api-design` non si applicano più (vedi [[conventions]]).
+- **Cosa resta su disco:** la junction `.claude/libs/` (da cui dipendono `write-dotnet` e `dotnet-check`), `ralph/`, i comandi `lib-*`, `dream`, `dot`. Debito in [[tech-debt]].
+- **Stato:** il manifest ConsoleClaude installa stack non pertinenti (nestjs, nextjs, angular, fastapi, react-native, go): da correggere dalla console. Task T-0001 in [[sprint]].
+- **Impatto:** `CLAUDE.md`, `.gitignore`, `.claude/memory/MEMORY.md`, `conventions.md`.

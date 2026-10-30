@@ -144,11 +144,66 @@ Registro debito tecnico con priorità. Aggiornato da /session-end. Origine spess
 - **Risoluzione:** confrontare i due `dotnet publish` a parità di flag e capire cosa entra in
   più; allineare `dev-deploy.ps1` se non costa tempo di compilazione.
 
+### Hook post-commit di memory-sync della vecchia libreria
+- **Priorità:** Alta
+- **Area:** `.git/hooks/post-commit`, `.claude/memory-sync-runner.sh` (tracciato)
+- **Data:** 2026-10-30
+- **Descrizione:** a ogni commit parte in background `memory-sync-runner.sh` (claude-libs), che può riscrivere per intero `sprint.md` e `tech-debt.md` via Ollama. Rischia di sovrascrivere il lavoro dell'Archivista e di sincronizzare due volte, perché `memory-ollama.md` dice che in ConsoleClaude non ci sono hook git. Dopo ogni commit può sporcare `git status`.
+- **Perché rimandato:** fuori dal brief di T-0001; va deciso prima del commit 4 (memoria).
+- **Impatto:** perdita di modifiche alla memoria; `git status` non pulito.
+- **Risoluzione:** rinominare `.git/hooks/post-commit` (reversibile) prima dei commit. Poi decidere se rimuoverlo e se togliere `memory-sync-runner.sh` dal repo.
+- **Stato (2026-10-30):** hook disattivato, `.git/hooks/post-commit` rinominato in `post-commit.disabled` prima dei commit di T-0001 (decisione utente).
+
+### `.claude/settings.json` con hook di claude-libs
+- **Priorità:** Alta
+- **Area:** `.claude/settings.json` (4 hook che puntano a `claude-libs/scripts/hooks/`: guard, session_start, save_context)
+- **Data:** 2026-10-30
+- **Descrizione:** `enforcement-hooks.md` di ConsoleClaude dice che i propri hook non si caricano se c'è già un hook «equivalente». Quelli di claude-libs potrebbero averli soppressi (circuit-breaker, blocco di routing, session-log). Non verificato.
+- **Perché rimandato:** è una decisione di sostanza, non di pulizia.
+- **Impatto:** i controlli di ConsoleClaude potrebbero non essere mai attivi, senza errori visibili.
+- **Risoluzione:** verificare con `/lib-doctor` in una sessione della console. Poi togliere i 4 hook di claude-libs, oppure rinunciare a quelli di ConsoleClaude.
+
+### Manifest ConsoleClaude con stack non pertinenti
+- **Priorità:** Media
+- **Area:** `.claude/consoleclaude/manifest.json`, blocco `consoleclaude` di `CLAUDE.md`
+- **Data:** 2026-10-30
+- **Descrizione:** il manifest installa nestjs, nextjs, angular, fastapi, react-native, go e 7 moduli trasversali (style-system, security, auth-patterns, docker, ci-cd, database, a11y). Nessuno è pertinente, e nessuno è .NET. Il prefisso caricato a ogni turno cresce per niente.
+- **Perché rimandato:** il blocco è gestito dalla console.
+- **Impatto:** costo di token a ogni turno di ogni Dot; nessuna regola .NET nel contesto.
+- **Risoluzione:** reinstallare gli stack dalla console. Decidere se serve uno stack .NET (oggi non c'è nel manifest).
+
+### `write-dotnet` e `dotnet-check` legati alla junction `.claude/libs/`
+- **Priorità:** Media
+- **Area:** `.claude/skills/write-dotnet/SKILL.md`, `.claude/commands/dotnet-check.md`
+- **Data:** 2026-10-30
+- **Descrizione:** leggono `.claude/libs/stacks/dotnet*.md` e `snippets/dotnet-patterns.md` attraverso la junction. Se la junction sparisce, si rompono.
+- **Perché rimandato:** serve un task a parte per portarli fuori da `.claude/libs/`.
+- **Impatto:** i comandi .NET smettono di funzionare senza errori evidenti.
+- **Risoluzione:** copiare i contenuti in `.claude/` e riscrivere i riferimenti. Poi togliere junction e regola `.gitignore` (`.claude/libs/`).
+
+### Comandi di progetto con nomi uguali a quelli di ConsoleClaude
+- **Priorità:** Media
+- **Area:** `.claude/commands/` (session-start, session-end, sprint, commit, handoff, doc, review, test, analyze, ecc.)
+- **Data:** 2026-10-30
+- **Descrizione:** la versione HEAD dei comandi claude-libs è in `.claude/commands/`, con gli stessi nomi dei comandi di ConsoleClaude (`INDEX.md`). Non è verificato quale prevalga. Se prevale il file del repo, `/session-start` esegue ancora il flusso claude-libs.
+- **Perché rimandato:** serve una verifica in una sessione nuova.
+- **Impatto:** comportamento dei comandi diverso da quello atteso.
+- **Risoluzione:** verificare quale comando parte. Poi rimuovere o rinominare i file claude-libs, con decisione dell'utente.
+
+### `memory-sync.json` modificato senza decisione
+- **Priorità:** Media
+- **Area:** `.claude/memory-sync.json` (usato da claude-libs e da ConsoleClaude)
+- **Data:** 2026-10-30
+- **Descrizione:** `model`, `ollamaUrl` e `consolidate.model` sono svuotati rispetto a HEAD (`qwen3-coder:30b`, `http://localhost:11434`). Non è chiaro se viene dall'upgrade o da ConsoleClaude. Senza `models.json` vale il default del client: si perde il pin al modello. Il `.bak` ha i valori vecchi.
+- **Perché rimandato:** decisione dell'utente.
+- **Impatto:** il sync può usare un modello diverso da quello previsto.
+- **Risoluzione:** mettere la scelta del modello in `models.json` (ConsoleClaude), oppure ripristinare i valori.
+- **Stato (2026-10-30):** tenuto e committato per decisione utente; il modello lo decide `models.json` di ConsoleClaude, come previsto da ConsoleClaude. `model` e `ollamaUrl` restano vuoti.
+
 ## Priorità
-- **Alta:** [item bloccanti]
-- **Media:** il server .NET non ha alcun test automatico — vedi sopra.
-- **Bassa:** scrittura non atomica di `settings.json`; watchdog che non sblocca un thread fermo;
-  riepilogo del registro che può non uscire; dimensione dell'exe di `dev-deploy.ps1`.
+- **Alta:** hook post-commit di memory-sync (disattivato 2026-10-30); hook di `.claude/settings.json` che possono sopprimere quelli di ConsoleClaude.
+- **Media:** il server .NET non ha alcun test automatico — vedi sopra; manifest con stack non pertinenti; `write-dotnet`/`dotnet-check` legati alla junction; comandi di progetto con nomi di ConsoleClaude; `memory-sync.json` modificato senza decisione.
+- **Bassa:** scrittura non atomica di `settings.json`; watchdog che non sblocca un thread fermo; riepilogo del registro che può non uscire; dimensione dell'exe di `dev-deploy.ps1`; `dot.md`, `dream.md`, `ralph/lib/_llm.ps1` di claude-libs non tracciati e non nel manifest; `session-log.md` tracciato in git (va `git rm --cached`); `workspace.json` a 1.33.0 con claude-libs 2.14.1 su disco (drift di reconcile); permessi di `settings.local.json` su claude-libs.
 
 ## Archiviato
 - **2026-09-07 — Nessuno script di redeploy per la copia installata dell'exe.** Risolto da

@@ -1,17 +1,17 @@
 ---
 type: memory
 tags: [memory, index]
-updated: 2026-09-07
+updated: 2026-10-30
 ---
 
 # MonitorExtender — .NET 8 (server) + Android/Kotlin (viewer)
-> Contesto persistente. Aggiornato da /remember. Vault Obsidian: vedi workflows/obsidian-vault.md.
+> Contesto persistente. Aggiornato da /remember. L'utente usa Obsidian: i [[wikilink]] di questi file sono pensati per il suo vault.
 
 **Stack:** .NET 8 console Windows · GDI+/DXGI · HttpListener · Android Kotlin
 **Sprint:** Rilascio 1.0 (bloccato su Play Console, solo utente) + Secondo schermo (extended
 desktop, Fase A-E fatte; resta solo da verificare con un'installazione reale il click-through
 del driver in Fase D). Prestazioni e affidabilità chiuse il 2026-09-07.
-**Aggiornamento:** 2026-09-07
+**Aggiornamento:** 2026-10-30
 
 ## Contesto
 MVP di mirroring MJPEG PC → Android chiuso da tempo (v1.0.0 pubblicata su GitHub, v1.1.0 con il
@@ -22,16 +22,17 @@ stato dettagliato e [[decisions]] per le scelte tecniche. H.264/MediaCodec per l
 resta parcheggiato; Desktop Duplication lato server è invece in produzione dal 2026-08-05.
 Il 2026-09-07 la pipeline è stata rivista a freddo per prestazioni e affidabilità: 10 punti,
 tutti chiusi e misurati sul tablet.
+Dal 2026-10-30 la libreria di riferimento è ConsoleClaude (`.claude/consoleclaude/`): `CLAUDE.md` importa solo quella. Le regole .NET della vecchia libreria claude-libs non sono più caricate nel contesto; lo stack reale del progetto è quello descritto sopra. Decisione in [[decisions]] («Libreria: da claude-libs a ConsoleClaude»).
 
 ## File memoria (carica su richiesta)
-> `@file.md` = import Claude · `[[file]]` = wikilink Obsidian (graph). Tieni entrambi.
-- @decisions.md — [[decisions]] — scelte tecniche con motivazioni
-- @domain.md — [[domain]] — glossario, entità, regole di business
-- @sprint.md — [[sprint]] — task correnti e obiettivi
-- @conventions.md — [[conventions]] — pattern specifici del progetto
-- @tech-debt.md — [[tech-debt]] — debito tecnico con priorità
-- @backlog.md — [[backlog]] — funzionalità e idee lungo termine
-- @adr.md — [[adr]] — ADR formali
+> Path in backtick, **mai** `@file.md`: un `@` è un import e si espande a ogni avvio di sessione, quindi caricherebbe tutti i file qui sotto invece di lasciarli su richiesta. `[[file]]` = wikilink Obsidian (graph).
+- `.claude/memory/decisions.md` — [[decisions]] — scelte tecniche con motivazioni
+- `.claude/memory/domain.md` — [[domain]] — glossario, entità, regole di business
+- `.claude/memory/sprint.md` — [[sprint]] — task correnti e obiettivi
+- `.claude/memory/conventions.md` — [[conventions]] — pattern specifici del progetto
+- `.claude/memory/tech-debt.md` — [[tech-debt]] — debito tecnico con priorità
+- `.claude/memory/backlog.md` — [[backlog]] — funzionalità e idee lungo termine
+- `.claude/memory/adr.md` — [[adr]] — ADR formali
 
 ## Segnalibri critici
 - **Contratto `/stream`:** `multipart/x-mixed-replace; boundary=frame`, ogni parte con

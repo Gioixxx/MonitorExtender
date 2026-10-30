@@ -1,7 +1,7 @@
 ---
 type: sprint
 tags: [memory, sprint]
-updated: 2026-08-26
+updated: 2026-10-30
 ---
 
 # Sprint Corrente
@@ -137,6 +137,11 @@ repo — era la voce aperta dal 2026-08-26, usata quattro volte nella sessione s
 
 **Da ripulire prima di prove sulla pubblicazione:** sul tablet è installato l'APK **debug** come
 `com.Monitor_Extender`, accanto alla vecchia `io.github.gioixxx.monitorextender`.
+
+## Task in corso — T-0001, allineamento a ConsoleClaude (2026-10-30)
+- **Fatto:** `CLAUDE.md` importa solo ConsoleClaude (blocco claude-libs tolto); `.gitignore` radice ripulito di 3 regole coperte da `.claude/.gitignore`; scartate 36 modifiche non committate di claude-libs 2.14.1.
+- **Decisioni prese 2026-10-30:** hook post-commit di memory-sync disattivato (`.git/hooks/post-commit.disabled`); `memory-sync.json` tenuto e committato (modello da `models.json`).
+- **Da fare:** ordinare i commit con `.claude/.gitignore` prima di `.gitignore`; aprire una sessione nuova per controllare gli import; verificare con Bash `git status` e i commit; portare `write-dotnet`/`dotnet-check` fuori dalla junction (task a parte).
 
 ## Bloccato da fuori
 - [nessun blocco esterno al momento]
