@@ -1,15 +1,3 @@
-ralph/run-state.json
-
-.claude/memory/consolidation-report.md
-
-.ralph-worktrees/
-
-# Residuo della vecchia libreria claude-libs (sostituita da ConsoleClaude): junction
-# verso il clone condiviso ~/.claude/claude-libs, che e' un repository git a se'.
-# Versionarla qui significherebbe committare un gitlink verso un percorso che esiste
-# solo su questa macchina. Si toglie questa regola insieme alla junction.
-.claude/libs/
-
 # .NET
 bin/
 obj/
@@ -24,7 +12,7 @@ dist/
 # motivo di dist/.
 third_party/
 
-# Backup generati dagli hook della memoria
+# Backup
 *.bak
 
 # Chiave di firma dell'app Android: il template (android/keystore.properties.example)
@@ -32,9 +20,3 @@ third_party/
 # interno, non qui alla radice: senza questa riga il file sarebbe tracciabile da git.
 *.jks
 *.keystore
-
-.claude/dashboard.html
-
-.claude/memory/dream-proposal.md
-
-.claude/memory/.dream/
