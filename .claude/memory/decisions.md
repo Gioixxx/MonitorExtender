@@ -742,6 +742,26 @@ Registro scelte tecniche con motivazioni.
 - **Perché:** il progetto è una console .NET 8 di qualche centinaio di righe, senza database né CQRS. Le regole .NET (Clean Architecture a 4 layer, CQRS con mediatore, multi-tenant, EF Core) non si applicavano e occupavano il contesto a ogni turno. Decisione dell'utente. ConsoleClaude non ha uno stack .NET nel manifest.
 - **Alternative:** tenere claude-libs 2.14.1 con le sue modifiche: scartata, porta comandi, hook e contesto che non servono più.
 - **Cosa si perde:** nessuna regola .NET nel contesto. Le convenzioni REST di `api-design` non si applicano più (vedi [[conventions]]).
-- **Cosa resta su disco:** la junction `.claude/libs/` (da cui dipendono `write-dotnet` e `dotnet-check`), `ralph/`, i comandi `lib-*`, `dream`, `dot`. Debito in [[tech-debt]].
+- **Cosa resta su disco (aggiornato 2026-10-30, T-0002):** tolti junction `.claude/libs/`, `ralph/`, i comandi `lib-init`, `lib-new`, `lib-score`, `memory-write`, `multi-agent`, `stack-audit`, `vault`, `dot`, `dream`, gli hook di `.claude/settings.json` e il runner `memory-sync-runner.sh`. Restano: `workspace.json` ridotto a `name`+`stack` (letto da `precise-code`), `memory-sync.json`, e i 5 comandi ConsoleClaude da reinstallare. Debito in [[tech-debt]].
 - **Stato:** il manifest ConsoleClaude installa stack non pertinenti (nestjs, nextjs, angular, fastapi, react-native, go): da correggere dalla console. Task T-0001 in [[sprint]].
 - **Impatto:** `CLAUDE.md`, `.gitignore`, `.claude/memory/MEMORY.md`, `conventions.md`.
+
+### write-dotnet e dotnet-check: regole di progetto, non quelle generiche
+- **Data:** 2026-10-30 (T-0002)
+- **Decisione:** `.claude/skills/write-dotnet/SKILL.md` (circa 28 righe, nessun `@`) e `.claude/commands/dotnet-check.md` sono riscritti e ridotti al progetto. Fonte delle regole: `conventions.md` e i segnalibri di `MEMORY.md`, verificati sul codice (`net8.0-windows`, WinForms, unico pacchetto `Vortice.Direct3D11`, nessun layer, MediatR o EF). Catch: quelli vuoti solo su un tipo di eccezione specifico e atteso, con un commento; mai un `catch (Exception)` muto nel ciclo di cattura.
+- **Perché:** le regole di claude-libs (Clean Architecture a 4 layer, CQRS, EF Core, .NET 10) non si applicano a una console .NET 8 senza database. ConsoleClaude non ha uno stack .NET nel manifest. Scelta dell'utente: non togliere la guida .NET, non copiare i moduli originali.
+- **Conseguenza:** se la console aggiungerà uno stack .NET, troverà il file modificato e lo segnalerà senza sovrascriverlo, come dice `INDEX.md`.
+- **Impatto:** `.claude/skills/write-dotnet/SKILL.md`, `.claude/commands/dotnet-check.md`.
+
+### workspace.json ridotto a name e stack
+- **Data:** 2026-10-30 (T-0002)
+- **Decisione:** `workspace.json` contiene solo `"name": "MonitorExtender"` e `"stack": "dotnet"`. Tolti `features`, `modules`, `claudeLibsVersion`, `kit`, `buildCommand`, `testCommand`, `githubRepo`, `createdAt`. Su `buildCommand` e `testCommand` la scelta è dello Sviluppatore, non dell'utente: da confermare.
+- **Perché:** `precise-code/SKILL.md:12` legge solo `stack` (e `skills`, assente). Con i campi di claude-libs, `reconcile.ps1` ricreerebbe junction, hook e regione di CLAUDE.md. Il rischio resta finché il registro (riga 5) non viene tolto.
+- **Non verificato:** come si comporta `reconcile` con un file minimo.
+- **Impatto:** `workspace.json`.
+
+### Sincronizzazione della memoria di ConsoleClaude accesa
+- **Data:** 2026-10-30 (T-0002)
+- **Decisione:** `.claude/memory-sync.json` (`enabled: true`) resta attivo. Il post-commit di claude-libs è disattivato (`.git/hooks/post-commit.disabled`), quindi la console aggiorna `sprint.md` e `tech-debt.md` dopo i commit fatti dalla sua vista Git. L'Archivista scrive per ultimo.
+- **Perché:** scelta dell'utente, coerente con T-0001. Il rischio di sovrascrittura si gestisce con l'ordine.
+- **Impatto:** `.git/hooks/`, `.claude/memory-sync.json`.

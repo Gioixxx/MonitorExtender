@@ -141,7 +141,16 @@ repo — era la voce aperta dal 2026-08-26, usata quattro volte nella sessione s
 ## Task in corso — T-0001, allineamento a ConsoleClaude (2026-10-30)
 - **Fatto:** `CLAUDE.md` importa solo ConsoleClaude (blocco claude-libs tolto); `.gitignore` radice ripulito di 3 regole coperte da `.claude/.gitignore`; scartate 36 modifiche non committate di claude-libs 2.14.1.
 - **Decisioni prese 2026-10-30:** hook post-commit di memory-sync disattivato (`.git/hooks/post-commit.disabled`); `memory-sync.json` tenuto e committato (modello da `models.json`).
-- **Da fare:** ordinare i commit con `.claude/.gitignore` prima di `.gitignore`; aprire una sessione nuova per controllare gli import; verificare con Bash `git status` e i commit; portare `write-dotnet`/`dotnet-check` fuori dalla junction (task a parte).
+- **Da fare:** ordinare i commit con `.claude/.gitignore` prima di `.gitignore`; aprire una sessione nuova per controllare gli import; verificare con Bash `git status` e i commit; portare `write-dotnet`/`dotnet-check` fuori dalla junction: fatto in T-0002.
+
+## Task in corso — T-0002, residui di claude-libs (2026-10-30)
+- **Fatto (commit: 84add58, d3cde85, e494254, b91624e, 89ddd15, 9349ccc, 567d29f; `session-log.md` da committare):** `post-commit` rinominato in `post-commit.disabled`; tolti dal repo `memory-sync-runner.sh`, `settings.json`, `session-log.md` (solo indice), `ralph/`, 7 comandi `lib-*`/`multi-agent`/`vault`, `.vibekit/circuit-breaker.conf`; junction `.claude/libs` rimossa (clone intatto, 672 file); `write-dotnet` e `dotnet-check` riscritti senza `.claude/libs`; `workspace.json` ridotto a `name` e `stack`; `.gitignore` ripulito; `settings.local.json` senza le 3 righe di claude-libs.
+- **Aperto:**
+  - registro `claude-libs-projects.txt` riga 5 (utente, fuori dal repo): finché c'è, un `-All` può ricreare junction e hook (Alta);
+  - reinstallare dalla console i 5 comandi ConsoleClaude, poi commit C8;
+  - Fase 9 (verifica in sessione nuova: hook di ConsoleClaude attivi, `/dotnet-check` su `Log.cs`): non eseguita;
+  - tester non eseguito (nessun test toccato);
+  - 16 comandi di INDEX non nel manifest: task a parte.
 
 ## Bloccato da fuori
 - [nessun blocco esterno al momento]
