@@ -1,12 +1,11 @@
-# /dotnet-check — Verifica convenzioni .NET 8
+# /dotnet-check — Verifica convenzioni del server .NET
 
 ## Input
-File corrente. `@.claude/libs/stacks/dotnet.md`, `snippets/dotnet-patterns.md`, `arch/clean-arch.md`, `@.claude/memory/conventions.md`. Context7 per NuGet.
+File corrente (un `.cs` di `src/MonitorExtender.Server/`) e le regole di `.claude/skills/write-dotnet/SKILL.md`, che restano l'unica fonte. In più `.claude/memory/conventions.md`.
 
 ## Regole
-- Checklist per tipo: Entity (factory method, setter privati), Command/Query (record, IRequest), Handler (IRequestHandler, no EF Core), Repository (async/await), Controller (ISender, ProducesResponseType)
-- Max ~40 righe per Handler
+- Confronta il file con ciascuna regola della skill: un file per responsabilità, solo API .NET 8, `IDisposable` con `using`, nessuna eccezione silenziata, contratto di `/stream`, timeout del client
 - ✅/⚠️/❌ per criterio
 
 ## Output
-Checklist per tipo, punteggio X/Y, azioni prioritarie
+Un esito per criterio, poi le azioni da fare in ordine di priorità
