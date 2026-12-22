@@ -23,9 +23,9 @@ RUN npm run build && npm prune --omit=dev
 FROM node:<versione>-alpine
 ENV NODE_ENV=production
 WORKDIR /app
-COPY --from=build --chown=node:node /app/dist ./dist
-COPY --from=build --chown=node:node /app/node_modules ./node_modules
-COPY --from=build --chown=node:node /app/package.json ./
+COPY --from=build /app/dist ./dist
+COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/package.json ./
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
@@ -33,7 +33,7 @@ HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
 CMD ["node", "dist/main.js"]
 ```
 
-`npm ci` (non `npm install`) rispetta il lockfile. Il controllo di salute usa il runtime dell'immagine: niente `curl` da installare.
+I file restano di `root` (niente `--chown`): l'utente `node` li legge e li esegue ma non può modificarli; se l'app deve scrivere, ha una cartella sua (un volume o un `tmpfs`). `npm ci` (non `npm install`) rispetta il lockfile. Il controllo di salute usa il runtime dell'immagine: niente `curl` da installare.
 
 ### .NET (API)
 
@@ -89,6 +89,9 @@ node_modules
 bin
 obj
 __pycache__
+.venv
+venv
+secrets
 *.log
 .env
 .env.*
@@ -134,7 +137,7 @@ services:
     secrets:
       - db_password
     volumes:
-      - dbdata:/var/lib/postgresql/data
+      - dbdata:/var/lib/postgresql   # PostgreSQL 18+; fino alla 17 il percorso è /var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d app"]
       interval: 10s

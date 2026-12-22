@@ -13,7 +13,7 @@
 - Niente logica complessa nel template → computed signals o metodi
 - Nomi file: `kebab-case.component.ts`, `kebab-case.service.ts`
 - Niente `subscribe()` senza scadenza: `toSignal()`, `async` pipe o `takeUntilDestroyed()`
-- Niente `bypassSecurityTrust*` né `[innerHTML]` con dati dell'utente: il sanitizer è la difesa da XSS
+- Niente `bypassSecurityTrust*` con dati dell'utente, e niente `nativeElement.innerHTML` né `Renderer2.setProperty(el, 'innerHTML', …)`: il binding `[innerHTML]` passa dal sanitizer, quelle scritture dirette no
 
 ## Dipendenze core
 Angular 22 (giugno 2026) · TypeScript strict · RxJS · Signal Forms (`@angular/forms/signals`, stabili dalla 22) · Vitest (test runner di default dalla 21)

@@ -21,7 +21,7 @@ permissions:
 
 concurrency:
   group: pipeline-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}   # su main un deploy già partito non si annulla
 
 jobs:
   qualita:
@@ -47,12 +47,14 @@ jobs:
     steps:
       - uses: actions/checkout@<versione>
       - id: meta
-        run: echo "tags=ghcr.io/${{ github.repository }}:${{ github.sha }}" >> "$GITHUB_OUTPUT"
+        run: echo "tags=ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_SHA}" >> "$GITHUB_OUTPUT"   # il registro vuole il nome in minuscolo
       - run: docker build -t "${{ steps.meta.outputs.tags }}" .
       - name: Scansione dell'immagine
         run: echo "qui lo strumento di scansione scelto dal progetto, con soglia che blocca"
       - if: github.ref == 'refs/heads/main'
-        run: docker push "${{ steps.meta.outputs.tags }}"
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker push "${{ steps.meta.outputs.tags }}"
 
   deploy-staging:
     if: github.ref == 'refs/heads/main'
@@ -77,6 +79,8 @@ jobs:
 ```
 
 Punti da guardare:
+- `cancel-in-progress` è vero solo fuori da `main`: annullare un deploy a metà lascerebbe l'ambiente in uno stato intermedio, senza rollback. Su `main` le esecuzioni si mettono in coda.
+- Per pubblicare su `ghcr.io` servono il `login` con `packages: write` e un nome di immagine tutto minuscolo (`${GITHUB_REPOSITORY,,}`).
 - `permissions` minimi per il lavoro, non quelli larghi di default.
 - Le credenziali dell'ambiente stanno nell'`environment` (segreti protetti, approvazione, branch ammessi), non nel repository.
 - L'immagine ha come nome il commit: è lo stesso artefatto in staging e in produzione.

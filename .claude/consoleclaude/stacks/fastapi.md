@@ -12,7 +12,7 @@
 - `model_config = ConfigDict(from_attributes=True)` sui DTO
 - Schema di risposta esplicito: `response_model=...` su ogni endpoint
 - Dentro `async def` niente chiamate bloccanti (`requests`, `time.sleep`, driver sincroni): `await` o `asyncio.to_thread`
-- CORS con `allow_origins` elencate — mai `["*"]` con `allow_credentials=True`
+- CORS con `allow_origins` elencate — mai `["*"]` con `allow_credentials=True` (Starlette risponderebbe con l'origine di chi chiede: ogni sito potrebbe fare richieste con i cookie)
 
 ## Dipendenze core
 FastAPI 0.142 (2026-09-29) · Pydantic v2 (il supporto a Pydantic v1 è stato rimosso) · SQLAlchemy 2.0 (async) · Alembic · pydantic-settings

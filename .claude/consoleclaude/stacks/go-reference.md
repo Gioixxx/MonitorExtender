@@ -58,7 +58,10 @@ func (s *UserService) List(ctx context.Context) ([]User, error) {
   ```go
   ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
   defer stop()
-  go func() { <-ctx.Done(); sctx, c := context.WithTimeout(context.Background(), 10*time.Second); defer c(); _ = srv.Shutdown(sctx) }()
+  done := make(chan struct{})
+  go func() { defer close(done); <-ctx.Done(); sctx, c := context.WithTimeout(context.Background(), 10*time.Second); defer c(); _ = srv.Shutdown(sctx) }()
+  if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) { log.Fatal(err) }
+  <-done // `ListenAndServe` torna appena parte `Shutdown`: si aspetta che finisca, o le richieste in corso vengono tagliate
   ```
 - **Chiudere ciò che si apre.** `defer resp.Body.Close()` subito dopo il controllo dell'errore; con `database/sql`, `defer rows.Close()` e `rows.Err()` dopo il ciclo. Un `defer` dentro un ciclo si accumula fino alla fine della funzione: si sposta in una funzione a parte.
 - **Controlli automatici.** `go test -race ./...` in CI (la corsa fra goroutine è un difetto, non un'opinione), `govulncheck ./...` per le vulnerabilità delle dipendenze e un linter (`golangci-lint`) con una configurazione nel repository.

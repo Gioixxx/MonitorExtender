@@ -91,7 +91,7 @@ Regole del backfill:
 - Rilascio A: la migrazione aggiunge la colonna nuova; il codice scrive in tutte e due. `dotnet ef migrations add AggiungiNome`, poi `dotnet ef migrations script --idempotent` e si rilegge l'SQL.
 - Backfill: un comando a parte (job o strumento da riga di comando), non dentro `Up()`.
 - Rilascio B: il codice legge dalla colonna nuova; una seconda migrazione toglie la vecchia. `Down()` la ricrea, ma senza i dati: lo si scrive nel piano di rollback.
-- Per il blocco degli indici si usa SQL grezzo (`migrationBuilder.Sql(...)`) con l'opzione del motore.
+- Per l'indice senza blocco su PostgreSQL: `migrationBuilder.Sql("CREATE INDEX CONCURRENTLY ...", suppressTransaction: true)` in una migrazione che non fa altro (EF avvolge `Up()` in una transazione e PostgreSQL rifiuta `CONCURRENTLY` dentro una transazione); in alternativa l'annotazione `IsCreatedConcurrently()` del provider Npgsql per la creazione (la `DROP` va ancora scritta a mano). Se la creazione fallisce resta un indice non valido, che si toglie prima di riprovare. `ONLINE = ON` su SQL Server vale solo nelle edizioni che lo ammettono (per esempio Enterprise).
 
 ### Alembic (FastAPI)
 ```python
@@ -117,7 +117,7 @@ Valgono le regole dello stack che lo usa (Prisma 7).
 - [ ] Ha un `down` o un piano di rollback scritto.
 - [ ] Se rimuove o rinomina, è in expand-contract e il codice attuale gira sullo schema nuovo.
 - [ ] `lock_timeout` e `statement_timeout` impostati.
-- [ ] Indici e vincoli aggiunti senza bloccare (`CONCURRENTLY`, `ONLINE = ON`, `NOT VALID` poi `VALIDATE`).
+- [ ] Indici e vincoli aggiunti senza bloccare (`CONCURRENTLY` fuori da una transazione, `ONLINE = ON` dove l'edizione lo ammette, `NOT VALID` poi `VALIDATE`).
 - [ ] Il backfill è un passo a parte, a lotti, idempotente e ripartibile.
 - [ ] Provata su una copia dei dati con volume reale; tempi e blocchi misurati.
 - [ ] Una copia recente dei dati esiste prima di un passo distruttivo.

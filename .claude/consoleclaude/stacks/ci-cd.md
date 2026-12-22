@@ -22,7 +22,7 @@ La pipeline è l'unico modo di arrivare in produzione: ogni modifica passa dagli
 - [ ] Artefatto unico, firmato o con un'impronta, promosso senza ricostruzioni.
 - [ ] Segreti nello store, nessuno nei log.
 - [ ] Scansione fatta, nessun rilievo critico aperto.
-- [ ] Migrazioni compatibili in entrambi gli ordini di deploy.
+- [ ] Migrazioni eseguite prima del codice e compatibili con la versione vecchia e con quella nuova.
 - [ ] Health check e rollback provati almeno una volta.
 - [ ] Qualcuno sa chi è di turno e dove si guardano i log.
 

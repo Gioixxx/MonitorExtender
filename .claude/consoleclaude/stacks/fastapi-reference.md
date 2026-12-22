@@ -52,7 +52,7 @@ class UserRepository:
 
   app = FastAPI(lifespan=lifespan)
   ```
-- **CORS esplicito.** `CORSMiddleware` con `allow_origins` elencate; `["*"]` insieme a `allow_credentials=True` è un errore (il browser lo rifiuta e, se lo si aggira, si apre l'API a ogni sito).
+- **CORS esplicito.** `CORSMiddleware` con `allow_origins` elencate; `["*"]` insieme a `allow_credentials=True` è un errore: il browser rifiuta `*` con le credenziali, ma `CORSMiddleware` di Starlette in quel caso rimanda l'`Origin` della richiesta (almeno per le richieste con cookie e per il preflight), quindi l'API si apre a ogni sito. Si elencano le origini.
 - **`BackgroundTasks` o una coda.** `BackgroundTasks` va bene per lavoro breve dopo la risposta (una mail, una scrittura di log): se il processo cade, il lavoro si perde. Per lavoro lungo, da ritentare o da non perdere si usa una coda con un processo a parte.
 - **Test con sostituzione delle dipendenze.** `httpx.AsyncClient(transport=ASGITransport(app=app))` e `app.dependency_overrides[get_db] = ...` per sostituire database e utente; l'override si toglie a fine test (`app.dependency_overrides.clear()` in una fixture).
 

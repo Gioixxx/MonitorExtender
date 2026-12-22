@@ -39,7 +39,7 @@ project/
 - **HTTP**: stdlib per semplicità (`mux.HandleFunc("GET /users/{id}", …)` + `r.PathValue("id")`), Gin per routing/middleware avanzato → `r.Group("/api/v1")`
 - **Config**: variabili d'ambiente con `os.Getenv()` + `mustGetEnv()` per obbligatorie
 - **DB**: GORM per CRUD, sqlx per query complesse — migration via `golang-migrate`, no `AutoMigrate` in prod
-- **Logging**: `zap.NewProduction()` → `logger.Info("msg", zap.Int64("id", id))` — no `fmt.Println`
+- **Logging**: `log/slog` → `slog.Info("msg", "id", id)` (JSON con `slog.NewJSONHandler`); Zap solo se serve — no `fmt.Println`
 - **Testing**: `testify/assert` + `testify/mock` → `mock.On("Method").Return(...)` → `assert.Equal`
 
 ## Snippets → `.claude/consoleclaude/snippets/go-patterns.md`

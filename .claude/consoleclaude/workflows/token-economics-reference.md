@@ -57,7 +57,7 @@ Fix: sposta la parte dinamica dopo l'ultimo breakpoint, rendila deterministica, 
 
 Batch API: −50% su input e output. Fast mode (Opus 5.5, solo Claude API): $8/$40, cioè 2× lo standard.
 
-**Routing:** i task meccanici (sintesi/classificazione/brief) vanno al **sidecar** (modello locale, gratis); sessioni e subagent restano sul modello di sessione. Il provider locale e il modello si scelgono in `models.json` (Ollama → `qwen3-coder:30b`, LM Studio → `qwen/qwen3-coder-30b`; override per progetto in `.claude/models.json`): vedi `.claude/consoleclaude/workflows/llm-provider.md`. Cambiare modello a metà sessione invalida la cache (cache model-scoped) → spawn di **subagent** (contesto separato), non switch in linea.
+**Routing:** i task meccanici (sintesi/classificazione/brief) vanno al **sidecar** (modello locale, gratis); sessioni e subagent restano sul modello di sessione. Il provider locale e il modello si scelgono in `models.json` (Ollama → `qwen4:35b-a3b`, LM Studio → `qwen4-35b-a3b`; override per progetto in `.claude/models.json`): vedi `.claude/consoleclaude/workflows/llm-provider.md`. Cambiare modello a metà sessione invalida la cache (cache model-scoped) → spawn di **subagent** (contesto separato), non switch in linea.
 
 ## 4. Batch API
 
@@ -96,4 +96,4 @@ Metodo: `node tools/measure-region.js` (Haiku, `claude -p "rispondi ok"`, somma 
 | Sidecar | testo | `sidecar.policy` in `/token-cost` (`ok` / `violated` / `no-data`) |
 | Coda locale | — | pulsante **Elabora in locale**, $0, niente Claude |
 
-Hit-rate cache, $/sessione reale e chiamate sidecar: `/token-cost` sul progetto (non un unico numero di prodotto). Comando di misura: `node tools/measure-region.js`.
+Hit-rate cache, $/sessione reale e chiamate sidecar: `/token-cost` sul progetto (non un unico numero di prodotto). Le aggiunte `ai`, `style` e `blender` stanno nel livello 2 (`extra`); Next.js e React Native tengono `style-system` nel livello 1 dello stack. Comando di misura: `node tools/measure-region.js` (Haiku, due giri; la base di `claude` è solo informativa; stesso metodo: `claude -p "rispondi ok" --output-format json`, somma di `input_tokens`, `cache_creation_input_tokens` e `cache_read_input_tokens`).

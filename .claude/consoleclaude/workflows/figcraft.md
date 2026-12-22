@@ -3,9 +3,11 @@ triggers: grafica | icona | immagine | illustrazione | screenshot | figcraft | s
 ---
 # Workflow: Grafica con FigCraft — Regole
 
-> **Revisione doc:** 2026-10
+> **Revisione doc:** 2026-11
 
 ## Principio
+
+I programmi ArtCraft in generale (confinamento, senza il programma, rischi): `.claude/consoleclaude/workflows/artcraft.md`.
 
 FigCraft è un editor 2D già installato sul PC dell'utente. La console lo offre alla sessione come server MCP (`mcp__figcraft__*`) solo se lo trova e se un Dot della sessione (o della sua squadra) ne elenca gli strumenti, e lo confina alla cartella del progetto: tutto ciò che sta fuori viene rifiutato. Si disegna, si guarda con uno screenshot, si corregge, si esporta in un file del progetto. Se gli strumenti non ci sono, non cambia nulla per il resto del lavoro: l'SVG si scrive a mano e il PNG richiede FigCraft.
 
