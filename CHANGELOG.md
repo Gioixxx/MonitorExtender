@@ -3,7 +3,7 @@
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e le versioni
 seguono il [versionamento semantico](https://semver.org/lang/it/).
 
-## [Non rilasciato]
+## [1.2.0] — 2026-12-22
 
 ### Server Windows
 
@@ -15,6 +15,12 @@ seguono il [versionamento semantico](https://semver.org/lang/it/).
 - `/snapshot` non restituisce più un'immagine rimasta da prima di una pausa.
 - Il controllo di `adb` non blocca più l'avvio dell'icona e il suo timeout ora funziona.
 - La versione in esecuzione compare in `/info` (`version`, `built`), nel registro e nel menu.
+
+### App Android
+
+- Chiede il PIN del PC alla prima connessione via Wi-Fi e lo ricorda.
+- La lettura dello stream è separata da decodifica e disegno: il ritardo non si accumula.
+- Nella schermata iniziale, il link per scaricare il programma per PC.
 
 ## [1.1.0] — 2026-08-26
 
