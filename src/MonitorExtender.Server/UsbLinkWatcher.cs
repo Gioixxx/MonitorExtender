@@ -18,6 +18,8 @@ public sealed class UsbLinkWatcher
     private static readonly TimeSpan WhenLinked = TimeSpan.FromSeconds(15);
     private static readonly TimeSpan WhenWaiting = TimeSpan.FromSeconds(4);
 
+    private const int AdbTimeoutMs = 5000;
+
     private readonly int _port;
     private readonly string _adb;
 
@@ -72,7 +74,13 @@ public sealed class UsbLinkWatcher
         return null;
     }
 
-    public async Task RunAsync(CancellationToken token)
+    /// <summary>
+    /// Il ciclo parte su un thread del pool: ogni controllo avvia adb e aspetta, e chiamato
+    /// direttamente terrebbe fermo il thread principale prima ancora che compaia l'icona.
+    /// </summary>
+    public Task RunAsync(CancellationToken token) => Task.Run(() => WatchAsync(token), CancellationToken.None);
+
+    private async Task WatchAsync(CancellationToken token)
     {
         Log.Write($"[usb] sorveglianza attiva ({_adb})");
 
@@ -159,12 +167,21 @@ public sealed class UsbLinkWatcher
 
         if (process == null) return "";
 
-        var output = process.StandardOutput.ReadToEnd();
-        if (!process.WaitForExit(5000))
+        // Lettura asincrona: un ReadToEnd qui aspetterebbe la fine del processo senza limite, e
+        // il timeout sotto non scatterebbe mai. Lo stderr va svuotato o puo' riempire la pipe.
+        var output = process.StandardOutput.ReadToEndAsync();
+        _ = process.StandardError.ReadToEndAsync();
+
+        if (!process.WaitForExit(AdbTimeoutMs))
         {
-            try { process.Kill(); } catch { /* gia' terminato */ }
+            try { process.Kill(); }
+            catch (InvalidOperationException) { /* gia' terminato */ }
+            catch (System.ComponentModel.Win32Exception) { /* sta gia' uscendo */ }
             return "";
         }
-        return output;
+
+        // Il demone di adb, se avviato da questo comando, puo' tenere aperta la pipe anche dopo
+        // l'uscita del client: si rinuncia a questo giro invece di restare appesi.
+        return output.Wait(AdbTimeoutMs) ? output.Result : "";
     }
 }

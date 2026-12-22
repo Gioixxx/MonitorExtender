@@ -238,6 +238,11 @@ public sealed class MjpegServer : IDisposable
     /// Accettato solo da loopback, cioe' solo attraverso il cavo USB (adb reverse). Sulla rete
     /// il tablet resta di sola visione: uno stream che si guarda e' un conto, un telecomando
     /// del PC senza autenticazione e' un altro.
+    ///
+    /// Il loopback pero' non basta: anche una pagina web aperta nel browser del PC arriva da
+    /// li'. Per questo si accetta solo un POST senza `Origin` (i browser lo aggiungono alle
+    /// richieste tra siti diversi, l'app non lo manda) e rivolto a un nome locale, che chiude
+    /// anche il DNS rebinding.
     /// </summary>
     private async Task HandleInputAsync(HttpListenerContext context)
     {
@@ -248,9 +253,19 @@ public sealed class MjpegServer : IDisposable
         var remote = context.Request.RemoteEndPoint?.Address;
         if (remote == null || !IPAddress.IsLoopback(remote))
         {
-            Log.Write($"[input] rifiutato da {context.Request.RemoteEndPoint?.Address}: non e' loopback");
-            context.Response.StatusCode = 403;
-            context.Response.Close();
+            Reject(context, 403, "non e' loopback");
+            return;
+        }
+
+        if (context.Request.HttpMethod != "POST")
+        {
+            Reject(context, 405, $"metodo {context.Request.HttpMethod}");
+            return;
+        }
+
+        if (context.Request.Headers["Origin"] != null || context.Request.Url?.IsLoopback != true)
+        {
+            Reject(context, 403, "richiesta partita da un browser");
             return;
         }
 
@@ -269,6 +284,13 @@ public sealed class MjpegServer : IDisposable
             Apply(line, monitorLeft, monitorTop, monitorWidth, monitorHeight);
 
         context.Response.StatusCode = 204;
+        context.Response.Close();
+    }
+
+    private static void Reject(HttpListenerContext context, int status, string reason)
+    {
+        Log.Write($"[input] rifiutato da {context.Request.RemoteEndPoint?.Address}: {reason}");
+        context.Response.StatusCode = status;
         context.Response.Close();
     }
 
@@ -323,7 +345,7 @@ public sealed class MjpegServer : IDisposable
     {
         var monitor = _settings.TargetMonitorKey == null ? "primario" : JsonEscape(_settings.TargetMonitorKey);
         var json = $$"""
-            {"name":"{{JsonEscape(Environment.MachineName)}}","port":{{_options.Port}},"scale":{{_settings.Scale}},"fps":{{_settings.Fps}},"quality":{{_settings.Quality}},"source":"{{_broker.SourceWidth}}x{{_broker.SourceHeight}}","target":"{{_broker.TargetWidth}}x{{_broker.TargetHeight}}","monitor":"{{monitor}}"}
+            {"name":"{{JsonEscape(Environment.MachineName)}}","port":{{_options.Port}},"scale":{{_settings.Scale}},"fps":{{_settings.Fps}},"quality":{{_settings.Quality}},"source":"{{_broker.SourceWidth}}x{{_broker.SourceHeight}}","target":"{{_broker.TargetWidth}}x{{_broker.TargetHeight}}","monitor":"{{monitor}}","version":"{{JsonEscape(AppVersion.Number)}}","built":"{{AppVersion.Built}}"}
             """;
 
         var bytes = Encoding.UTF8.GetBytes(json);

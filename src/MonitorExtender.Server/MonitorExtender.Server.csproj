@@ -7,6 +7,8 @@
       chiamante con AttachConsole.
     -->
     <OutputType>WinExe</OutputType>
+    <!-- Base per le build locali: publish-server.ps1 la sovrascrive con -p:Version. -->
+    <Version>1.1.0</Version>
     <TargetFramework>net8.0-windows</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>

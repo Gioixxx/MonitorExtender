@@ -73,6 +73,7 @@ public sealed class TrayIcon : IDisposable
 
         var menu = new ContextMenuStrip();
         menu.Items.Add(_status);
+        menu.Items.Add(new ToolStripMenuItem($"Versione {AppVersion.Description}") { Enabled = false });
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Apri la pagina di prova", null, (_, _) => OpenBrowser());
         menu.Items.Add("Copia l'indirizzo", null, (_, _) => CopyAddress());

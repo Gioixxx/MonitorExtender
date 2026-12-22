@@ -33,6 +33,7 @@ public sealed class FrameBroker : IDisposable
     private Thread _thread;
     private TaskCompletionSource<Frame> _next = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private Frame? _latest;
+    private byte[]? _beforePause;
     private int _subscribers;
     private long _lastPublishTicks;
     private long _frameId;
@@ -81,7 +82,14 @@ public sealed class FrameBroker : IDisposable
         // Il ciclo dorme quando non c'e' nessuno: senza azzerare il conteggio qui, il primo
         // client dopo una pausa lunga farebbe scattare subito l'allarme di stallo.
         Volatile.Write(ref _lastPublishTicks, Environment.TickCount64);
-        Interlocked.Increment(ref _subscribers);
+        if (Interlocked.Increment(ref _subscribers) == 1)
+        {
+            // Il ciclo era fermo: l'ultimo frame puo' avere ore, e servirlo cosi' com'e'
+            // mostrerebbe uno schermo che non esiste piu'. Si mette da parte finche' la
+            // cattura non conferma che nel frattempo non e' cambiato niente.
+            var old = Interlocked.Exchange(ref _latest, null);
+            if (old != null) Volatile.Write(ref _beforePause, old.Jpeg);
+        }
         return new Subscription(this);
     }
 
@@ -170,6 +178,8 @@ public sealed class FrameBroker : IDisposable
         void Rebuild(LiveSettings.Snapshot s)
         {
             capturer.Dispose();
+            // Il frame messo da parte descrive il capturer di prima: monitor o scala diversi.
+            Volatile.Write(ref _beforePause, null);
             capturer = ScreenSourceFactory.Create(s.Scale, s.PreferGdi, MonitorEnumerator.Resolve(s.TargetMonitorKey));
             UpdateDimensions(capturer);
         }
@@ -251,6 +261,10 @@ public sealed class FrameBroker : IDisposable
                         // timeout, non e' un errore. Si evita di ricodificare e ripubblicare lo
                         // stesso frame di prima - ci pensa PublishKeepAlive quando il silenzio
                         // si allunga troppo perche' il client possa distinguerlo da una caduta.
+                        // Appena ripresa la cattura, invece, "nessun cambiamento" significa che il
+                        // frame di prima della pausa e' ancora lo schermo di adesso.
+                        if (Volatile.Read(ref _latest) == null && Volatile.Read(ref _beforePause) is { } unchanged)
+                            Publish(unchanged);
                         Pace();
                         continue;
                     }

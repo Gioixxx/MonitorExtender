@@ -143,7 +143,7 @@ internal static class Program
         UsbLinkWatcher? usb,
         bool headless)
     {
-        Log.Write($"MonitorExtender · {options}");
+        Log.Write($"MonitorExtender {AppVersion.Description} · {options}");
         Log.Write($"  locale        http://localhost:{options.Port}/stream");
         if (server.BoundToAllInterfaces)
             foreach (var ip in LanAddresses())

@@ -3,6 +3,16 @@
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e le versioni
 seguono il [versionamento semantico](https://semver.org/lang/it/).
 
+## [Non rilasciato]
+
+### Server Windows
+
+- **Sicurezza:** una pagina web aperta nel browser del PC non può più comandare il mouse: `/input`
+  accetta solo `POST` senza `Origin` e rivolti a un nome locale. L'app Android non cambia.
+- `/snapshot` non restituisce più un'immagine rimasta da prima di una pausa.
+- Il controllo di `adb` non blocca più l'avvio dell'icona e il suo timeout ora funziona.
+- La versione in esecuzione compare in `/info` (`version`, `built`), nel registro e nel menu.
+
 ## [1.1.0] — 2026-08-26
 
 ### Server Windows
