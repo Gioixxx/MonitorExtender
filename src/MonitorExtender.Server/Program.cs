@@ -73,6 +73,14 @@ internal static class Program
         catch (Exception ex)
         {
             Log.Write($"Impossibile avviare il server sulla porta {options.Port}: {ex.Message}");
+            // Senza console non c'e' nessuna finestra: chi fa doppio clic a programma gia' aperto
+            // vedrebbe solo che "non succede niente".
+            if (!headless)
+                MessageBox.Show(
+                    $"Non riesco ad avviare il server sulla porta {options.Port}.\n\n" +
+                    "Probabilmente MonitorExtender è già in esecuzione: cerca la sua icona " +
+                    "accanto all'orologio. In caso contrario, un altro programma occupa la porta.",
+                    "MonitorExtender", MessageBoxButtons.OK, MessageBoxIcon.Information);
             return 1;
         }
 

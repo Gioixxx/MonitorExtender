@@ -33,6 +33,18 @@ class ServerAddressTest {
     }
 
     @Test
+    fun `rifiuta un host che non puo' stare in un url`() {
+        assertNull(ServerAddress.normalize("foo bar"))
+        assertNull(ServerAddress.normalize("192.168.1 .62:8080"))
+    }
+
+    @Test
+    fun `toglie lo schema anche se scritto in maiuscolo`() {
+        assertEquals("127.0.0.1:8080", ServerAddress.normalize("HTTP://127.0.0.1:8080"))
+        assertEquals("192.168.1.62:8080", ServerAddress.normalize("Http://192.168.1.62/"))
+    }
+
+    @Test
     fun `costruisce gli url dei due viewer`() {
         assertEquals(
             "http://192.168.1.62:8080/stream?scale=720&fps=20&q=60",

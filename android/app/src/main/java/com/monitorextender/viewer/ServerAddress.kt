@@ -1,5 +1,7 @@
 package com.monitorextender.viewer
 
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+
 /**
  * Normalizza quello che l'utente digita nel campo indirizzo.
  * Accetta "192.168.1.62", "192.168.1.62:8080", "http://192.168.1.62:8080/" e simili.
@@ -13,16 +15,24 @@ object ServerAddress {
         var text = input.trim()
         if (text.isEmpty()) return null
 
-        text = text.removePrefix("http://").removePrefix("https://")
+        // Le tastiere mettono volentieri la maiuscola iniziale: "Http://" va tolto lo stesso.
+        for (scheme in listOf("http://", "https://")) {
+            if (text.startsWith(scheme, ignoreCase = true)) text = text.drop(scheme.length)
+        }
         text = text.substringBefore('/')
         if (text.isEmpty()) return null
 
-        return if (text.contains(':')) {
+        val hostAndPort = if (text.contains(':')) {
             val port = text.substringAfterLast(':').toIntOrNull()
-            if (port == null || port !in 1..65535) null else text
+            if (port == null || port !in 1..65535) return null
+            text
         } else {
             "$text:$DEFAULT_PORT"
         }
+
+        // Lo stesso parser che fara' la richiesta: se non lo accetta lui (spazi, simboli),
+        // collegarsi porterebbe solo a ritentare all'infinito.
+        return hostAndPort.takeIf { "http://$it".toHttpUrlOrNull() != null }
     }
 
     /**

@@ -17,10 +17,12 @@ import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import okhttp3.Call
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.util.concurrent.TimeUnit
@@ -36,6 +38,10 @@ class ViewerActivity : ComponentActivity() {
     private var autoRevealed = false
     private var controllingPc = false
     private var input: InputSender? = null
+
+    /** La richiesta dello stream in corso: annullare la coroutine da solo non chiude il socket. */
+    @Volatile
+    private var activeCall: Call? = null
 
     private val client = OkHttpClient.Builder()
         .connectTimeout(5, TimeUnit.SECONDS)
@@ -119,6 +125,10 @@ class ViewerActivity : ComponentActivity() {
         // appena l'ultimo client si scollega.
         streaming?.cancel()
         streaming = null
+        // Senza questo la connessione restava aperta e il PC continuava a catturare: la lettura
+        // e' bloccante e non si accorge che la coroutine e' stata annullata.
+        activeCall?.cancel()
+        activeCall = null
     }
 
     override fun onDestroy() {
@@ -212,7 +222,11 @@ class ViewerActivity : ComponentActivity() {
      * tablet non fa in tempo a disegnare viene scartato subito invece di essere mostrato tardi.
      */
     private suspend fun stream(backoff: Backoff) = coroutineScope {
-        client.newCall(streamRequest()).execute().use { response ->
+        val call = client.newCall(streamRequest())
+        activeCall = call
+        // Se onStop e' passato prima dell'assegnazione non ha trovato niente da annullare.
+        ensureActive()
+        call.execute().use { response ->
             if (response.code == 401) throw PinRequiredException()
             if (response.code == 429) throw LockedOutException()
             if (!response.isSuccessful) throw java.io.IOException("HTTP ${response.code}")

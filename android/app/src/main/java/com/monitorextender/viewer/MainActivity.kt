@@ -44,6 +44,10 @@ class MainActivity : ComponentActivity() {
         setContentView(binding.root)
 
         limitContentWidth()
+        // Ruotando il tablet l'activity viene ricreata: il pannello aperto deve restare aperto.
+        if (savedInstanceState?.getBoolean(KEY_MANUAL_OPEN) == true) {
+            links.manual.visibility = View.VISIBLE
+        }
         links.address.setText(prefs.getString(KEY_ADDRESS, ""))
 
         val connectUsb = View.OnClickListener {
@@ -86,6 +90,11 @@ class MainActivity : ComponentActivity() {
             // Tablet senza browser: si mostra l'indirizzo, cosi' si puo' aprire altrove.
             Toast.makeText(this, url, Toast.LENGTH_LONG).show()
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(KEY_MANUAL_OPEN, links.manual.visibility == View.VISIBLE)
     }
 
     override fun onResume() {
@@ -224,5 +233,6 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_URL = "url"
         private const val PREFS = "monitorextender"
         private const val KEY_ADDRESS = "address"
+        private const val KEY_MANUAL_OPEN = "manual_open"
     }
 }
