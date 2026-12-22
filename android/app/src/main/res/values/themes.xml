@@ -14,30 +14,30 @@
         <item name="android:windowBackground">@android:color/black</item>
     </style>
 
-    <!-- Etichette da pannello: condensato, maiuscolo, spaziato. -->
-    <style name="Label">
-        <item name="android:fontFamily">sans-serif-condensed</item>
-        <item name="android:textAllCaps">true</item>
-        <item name="android:letterSpacing">0.12</item>
-        <item name="android:textColor">@color/ink</item>
-    </style>
-
-    <!-- Stati e misure: monospazio, perche' sono dati e non prosa. -->
+    <!-- Stati e misure del viewer: monospazio, perche' sono dati e non prosa. -->
     <style name="Readout">
         <item name="android:fontFamily">monospace</item>
         <item name="android:letterSpacing">0.05</item>
         <item name="android:textColor">@color/ink_dim</item>
     </style>
 
-    <style name="QuietButton">
-        <item name="android:background">@drawable/button_quiet</item>
-        <item name="android:fontFamily">sans-serif-condensed</item>
-        <item name="android:textAllCaps">true</item>
-        <item name="android:letterSpacing">0.1</item>
+    <style name="HomeButton">
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:fontFamily">@font/text_semibold</item>
+        <item name="android:textAllCaps">false</item>
         <item name="android:textColor">@color/ink</item>
-        <item name="android:textSize">14sp</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:minWidth">0dp</item>
         <item name="android:minHeight">48dp</item>
         <item name="android:stateListAnimator">@null</item>
+    </style>
+
+    <style name="HomeLink" parent="HomeButton">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:background">@drawable/button_text</item>
+        <item name="android:textColor">@color/signal</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:paddingStart">0dp</item>
     </style>
 
 </resources>

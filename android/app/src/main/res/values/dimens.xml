@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="home_max_width">560dp</dimen>
+    <dimen name="home_padding">24dp</dimen>
+    <dimen name="home_title">34sp</dimen>
+</resources>

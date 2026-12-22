@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <integer name="footer_orientation">0</integer>
+    <dimen name="footer_credit_width">0dp</dimen>
+    <integer name="footer_credit_weight">1</integer>
+</resources>

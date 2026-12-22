@@ -1,16 +1,21 @@
 package com.monitorextender.viewer
 
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.text.method.LinkMovementMethod
 import android.view.View
+import android.widget.Button
 import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.core.content.edit
 import androidx.core.text.HtmlCompat
 import androidx.lifecycle.lifecycleScope
 import com.monitorextender.viewer.databinding.ActivityMainBinding
+import com.monitorextender.viewer.databinding.HomeConnectionsBinding
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 
@@ -26,6 +31,8 @@ class MainActivity : ComponentActivity() {
 
     private lateinit var binding: ActivityMainBinding
 
+    private val links: HomeConnectionsBinding get() = binding.connections
+
     private val prefs by lazy { getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
 
     private var usbServer: Discovery.Server? = null
@@ -37,24 +44,48 @@ class MainActivity : ComponentActivity() {
         setContentView(binding.root)
 
         limitContentWidth()
-        binding.address.setText(prefs.getString(KEY_ADDRESS, ""))
+        links.address.setText(prefs.getString(KEY_ADDRESS, ""))
 
-        binding.usbCard.setOnClickListener {
+        val connectUsb = View.OnClickListener {
             usbServer?.let { connect(it.hostAndPort, ViewerActivity::class.java) }
         }
-        binding.wifiCard.setOnClickListener {
+        val connectLan = View.OnClickListener {
             lanServer?.let { connect(it.hostAndPort, ViewerActivity::class.java) }
         }
-        binding.recheck.setOnClickListener { probe() }
+        links.usbCard.setOnClickListener(connectUsb)
+        links.usbConnect.setOnClickListener(connectUsb)
+        links.wifiCard.setOnClickListener(connectLan)
+        links.wifiConnect.setOnClickListener(connectLan)
+        links.recheck.setOnClickListener { probe() }
+        links.writeAddress.setOnClickListener { toggleManual() }
 
-        binding.connectNative.setOnClickListener { connectManual(ViewerActivity::class.java) }
-        binding.connectWebView.setOnClickListener { connectManual(WebViewerActivity::class.java) }
+        links.connectNative.setOnClickListener { connectManual(ViewerActivity::class.java) }
+        links.connectWebView.setOnClickListener { connectManual(WebViewerActivity::class.java) }
+
+        binding.footer.portfolio.setOnClickListener { openLink(R.string.portfolio_url) }
+        binding.footer.github.setOnClickListener { openLink(R.string.github_url) }
 
         // fromHtml serve solo per il link "Scaricalo da GitHub" dentro la frase: il testo
         // grezzo della stringa contiene un tag <a>, altrimenti comparirebbe letteralmente.
-        binding.pcSetupHint.text =
+        links.pcSetupHint.text =
             HtmlCompat.fromHtml(getString(R.string.pc_setup_hint), HtmlCompat.FROM_HTML_MODE_LEGACY)
-        binding.pcSetupHint.movementMethod = LinkMovementMethod.getInstance()
+        links.pcSetupHint.movementMethod = LinkMovementMethod.getInstance()
+    }
+
+    private fun toggleManual() {
+        val show = links.manual.visibility != View.VISIBLE
+        links.manual.visibility = if (show) View.VISIBLE else View.GONE
+        if (show) links.address.requestFocus()
+    }
+
+    private fun openLink(urlRes: Int) {
+        val url = getString(urlRes)
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (_: ActivityNotFoundException) {
+            // Tablet senza browser: si mostra l'indirizzo, cosi' si puo' aprire altrove.
+            Toast.makeText(this, url, Toast.LENGTH_LONG).show()
+        }
     }
 
     override fun onResume() {
@@ -69,7 +100,7 @@ class MainActivity : ComponentActivity() {
      * degli ingressi si stirerebbero da un bordo all'altro e diventerebbero illeggibili.
      */
     private fun limitContentWidth() {
-        val maxWidth = (MAX_CONTENT_DP * resources.displayMetrics.density).toInt()
+        val maxWidth = resources.getDimensionPixelSize(R.dimen.home_max_width)
         binding.content.post {
             val available = (binding.content.parent as View).width
             if (available > maxWidth) {
@@ -97,62 +128,83 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun setChecking() {
-        binding.recheck.isEnabled = false
-        binding.usbState.text = getString(R.string.checking)
-        binding.wifiState.text = getString(R.string.checking)
-        binding.usbStatus.text = ""
-        binding.wifiStatus.text = ""
-        binding.usbCommand.visibility = View.GONE
-        setCardState(binding.usbCard, binding.usbState, false)
-        setCardState(binding.wifiCard, binding.wifiState, false)
+        links.recheck.isEnabled = false
+        links.usbState.text = getString(R.string.checking)
+        links.wifiState.text = getString(R.string.checking)
+        links.usbStatus.text = ""
+        links.wifiStatus.text = ""
+        links.usbCommand.visibility = View.GONE
+        setUsbCard(false)
+        setWifiCard(false)
     }
 
     private fun showUsb(server: Discovery.Server?) {
-        binding.recheck.isEnabled = true
+        links.recheck.isEnabled = true
         if (server != null) {
-            binding.usbState.text = getString(R.string.usb_ready)
-            binding.usbStatus.text = getString(R.string.usb_ready_detail, server.name)
-            binding.usbCommand.visibility = View.GONE
+            links.usbState.text = getString(R.string.usb_ready)
+            links.usbStatus.text = getString(R.string.usb_ready_detail, server.name)
+            links.usbCommand.visibility = View.GONE
         } else {
-            binding.usbState.text = getString(R.string.usb_missing)
-            binding.usbStatus.text = getString(R.string.usb_missing_detail)
+            links.usbState.text = getString(R.string.usb_missing)
+            links.usbStatus.text = getString(R.string.usb_missing_detail)
             // Il comando compare solo quando serve davvero: e' l'unica cosa da fare per attivare
             // il cavo, e tenerlo sempre visibile lo trasformerebbe in rumore.
-            binding.usbCommand.visibility = View.VISIBLE
+            links.usbCommand.visibility = View.VISIBLE
         }
-        setCardState(binding.usbCard, binding.usbState, server != null)
+        setUsbCard(server != null)
     }
 
     private fun showLan(server: Discovery.Server?) {
         if (server != null) {
-            binding.wifiState.text = getString(R.string.wifi_ready)
-            binding.wifiStatus.text =
+            links.wifiState.text = getString(R.string.wifi_ready)
+            links.wifiStatus.text =
                 getString(R.string.wifi_ready_detail, server.name, server.hostAndPort)
         } else {
-            binding.wifiState.text = getString(R.string.wifi_missing)
-            binding.wifiStatus.text = getString(R.string.wifi_missing_detail)
+            links.wifiState.text = getString(R.string.wifi_missing)
+            links.wifiStatus.text = getString(R.string.wifi_missing_detail)
         }
-        setCardState(binding.wifiCard, binding.wifiState, server != null)
+        setWifiCard(server != null)
     }
 
+    private fun setUsbCard(available: Boolean) = setCardState(
+        links.usbCard, links.usbTitle, links.usbState, links.usbStatus, links.usbConnect, available
+    )
+
+    private fun setWifiCard(available: Boolean) = setCardState(
+        links.wifiCard, links.wifiTitle, links.wifiState, links.wifiStatus, links.wifiConnect, available
+    )
+
     /**
-     * Un ingresso disponibile accende la barra ambra ed e' l'unico punto colorato della
-     * schermata; uno non disponibile resta grigio ma perfettamente leggibile, perche' e'
-     * proprio li' che si trova la spiegazione di cosa fare.
+     * Un ingresso disponibile diventa un riquadro bianco con il suo pulsante; uno non
+     * disponibile resta solo contornato ma leggibile, perche' e' proprio li' che si trova
+     * la spiegazione di cosa fare. Lo stato e' scritto, non affidato al solo colore.
      */
-    private fun setCardState(card: View, state: TextView, available: Boolean) {
+    private fun setCardState(
+        card: View,
+        title: TextView,
+        state: TextView,
+        detail: TextView,
+        connect: Button,
+        available: Boolean,
+    ) {
         card.isEnabled = available
         card.isClickable = available
+        // Il pulsante dentro la scheda e' il bersaglio per tastiera e lettore di schermo.
+        card.isFocusable = false
         card.setBackgroundResource(
-            if (available) R.drawable.input_available else R.drawable.input_unavailable
+            if (available) R.drawable.card_ready else R.drawable.card_idle
         )
-        state.setTextColor(getColor(if (available) R.color.signal else R.color.ink_faint))
+        title.setTextColor(getColor(if (available) R.color.navy else R.color.ink))
+        detail.setTextColor(getColor(if (available) R.color.navy else R.color.ink_dim))
+        state.setTextColor(getColor(if (available) R.color.navy else R.color.ink_dim))
+        if (available) state.setBackgroundResource(R.drawable.pill_ready) else state.background = null
+        connect.visibility = if (available) View.VISIBLE else View.GONE
     }
 
     private fun connectManual(target: Class<*>) {
-        val address = ServerAddress.normalize(binding.address.text.toString())
+        val address = ServerAddress.normalize(links.address.text.toString())
         if (address == null) {
-            binding.address.error = getString(R.string.address_invalid)
+            links.address.error = getString(R.string.address_invalid)
             return
         }
         connect(address, target)
@@ -172,6 +224,5 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_URL = "url"
         private const val PREFS = "monitorextender"
         private const val KEY_ADDRESS = "address"
-        private const val MAX_CONTENT_DP = 560
     }
 }

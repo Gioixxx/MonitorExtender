@@ -3,6 +3,15 @@
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e le versioni
 seguono il [versionamento semantico](https://semver.org/lang/it/).
 
+## [Non rilasciato]
+
+### App Android
+
+- Nuova schermata iniziale: disegno del secondo schermo, collegamento pronto in evidenza, indirizzo
+  a mano che si apre su richiesta, disposizione a due colonne sugli schermi larghi.
+- In fondo, la firma dell’autore con i collegamenti a portfolio e GitHub.
+- Carattere Bricolage Grotesque (licenza OFL, inclusa nell’app).
+
 ## [1.2.0] — 2026-12-22
 
 ### Server Windows
