@@ -3,7 +3,20 @@
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e le versioni
 seguono il [versionamento semantico](https://semver.org/lang/it/).
 
-## [Non rilasciato]
+## [1.3.0] — 2026-12-22
+
+### Correzioni
+
+- **App:** uscendo dal video, o mettendo l'app in secondo piano, la connessione restava aperta e il
+  PC continuava a catturare e trasmettere lo schermo. Presente fino alla 1.2.0 compresa.
+- **App:** un indirizzo con spazi viene rifiutato; `HTTP://` in maiuscolo è accettato.
+- **Server:** avviando il programma quando è già attivo, ora lo dice invece di chiudersi in silenzio.
+
+### Server Windows
+
+- Nel menu dell'icona, la firma dell'autore con i collegamenti a portfolio e GitHub.
+- Installer con le stesse immagini dell'app e la pagina di benvenuto; alla fine si può aprire il
+  portfolio (casella non selezionata).
 
 ### App Android
 

@@ -8,7 +8,8 @@
     -->
     <OutputType>WinExe</OutputType>
     <!-- Base per le build locali: publish-server.ps1 la sovrascrive con -p:Version. -->
-    <Version>1.2.0</Version>
+    <Version>1.3.0</Version>
+    <Company>Gioele Mantello</Company>
     <TargetFramework>net8.0-windows</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
