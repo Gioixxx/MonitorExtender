@@ -1,7 +1,7 @@
 ---
 type: decisions
 tags: [memory, architecture]
-updated: 2026-10-30
+updated: 2026-12-22
 ---
 
 # Decisioni Architetturali
@@ -765,3 +765,35 @@ Registro scelte tecniche con motivazioni.
 - **Decisione:** `.claude/memory-sync.json` (`enabled: true`) resta attivo. Il post-commit di claude-libs è disattivato (`.git/hooks/post-commit.disabled`), quindi la console aggiorna `sprint.md` e `tech-debt.md` dopo i commit fatti dalla sua vista Git. L'Archivista scrive per ultimo.
 - **Perché:** scelta dell'utente, coerente con T-0001. Il rischio di sovrascrittura si gestisce con l'ordine.
 - **Impatto:** `.git/hooks/`, `.claude/memory-sync.json`.
+
+### PIN per chi guarda via rete, niente PIN dal cavo
+- **Data:** 2026-12-22
+- **Decisione:** `/`, `/stream` e `/snapshot` chiedono un PIN di 6 cifre come password
+  dell'autenticazione Basic (nome utente qualsiasi). Esente solo chi arriva da loopback **e** con
+  `Host` locale. `/info` resta aperto. 5 errori → indirizzo bloccato 15 minuti. Il PIN sta in
+  `settings.json`, si legge dal menu del tray (con `--console` a schermo, mai nel registro).
+- **Perché:** chiunque sulla stessa rete poteva guardare lo schermo. Il cavo non ne ha bisogno
+  (richiesta dell'utente). Il controllo dell'`Host` chiude il DNS rebinding dal browser del PC.
+- **Alternative:** interruttore "solo cavo" nel tray (scartato dall'utente in favore del PIN);
+  PIN nella query string (finirebbe nell'indirizzo).
+- **Limiti:** HTTP in chiaro, il PIN non protegge da chi intercetta il traffico. Le app
+  precedenti non si collegano più via Wi-Fi.
+- **Impatto:** `PinGate.cs`, `MjpegServer.cs`, `SettingsStore.cs`, `TrayIcon.cs`, `PinPrompt.kt`,
+  `ViewerActivity.kt`, `WebViewerActivity.kt`.
+
+### `/input`: il loopback non basta
+- **Data:** 2026-12-22
+- **Decisione:** oltre al loopback, solo `POST`, senza `Origin` e con `Host` locale.
+- **Perché:** anche una pagina web aperta nel browser del PC arriva da loopback e poteva
+  comandare il mouse (dedotto dal codice). L'app non manda `Origin`, quindi non cambia.
+- **Impatto:** `MjpegServer.cs`.
+
+### Il frame di prima di una pausa va confermato, non servito
+- **Data:** 2026-12-22
+- **Decisione:** quando il primo client torna, `FrameBroker` mette da parte l'ultimo frame e lo
+  ripubblica solo se la cattura risponde "nessun cambiamento".
+- **Perché:** `/snapshot` restituiva un'immagine vecchia anche di ore. Azzerarlo e basta non va:
+  con DXGI a schermo fermo non arriva nessun frame nuovo.
+- **Non verificato:** il caso dello schermo davvero immobile.
+- **Impatto:** `FrameBroker.cs`.
+

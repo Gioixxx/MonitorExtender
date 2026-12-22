@@ -11,7 +11,7 @@ updated: 2026-10-30
 **Sprint:** Rilascio 1.0 (bloccato su Play Console, solo utente) + Secondo schermo (extended
 desktop, Fase A-E fatte; resta solo da verificare con un'installazione reale il click-through
 del driver in Fase D). Prestazioni e affidabilità chiuse il 2026-09-07.
-**Aggiornamento:** 2026-10-30
+**Aggiornamento:** 2026-12-22
 
 ## Contesto
 MVP di mirroring MJPEG PC → Android chiuso da tempo (v1.0.0 pubblicata su GitHub, v1.1.0 con il
@@ -35,6 +35,8 @@ Dal 2026-10-30 la libreria di riferimento è ConsoleClaude (`.claude/consoleclau
 - `.claude/memory/adr.md` — [[adr]] — ADR formali
 
 ## Segnalibri critici
+- **Via rete serve il PIN, dal cavo no** (dal 2026-12-22): `/`, `/stream`, `/snapshot`. Il PIN è
+  nel menu del tray. Server e app vanno aggiornati insieme. Vedi [[decisions]].
 - **Contratto `/stream`:** `multipart/x-mixed-replace; boundary=frame`, ogni parte con
   `Content-Type: image/jpeg` + `Content-Length`, terminata da CRLF. È il contratto che il
   parser Android deve rispettare byte per byte.

@@ -151,6 +151,19 @@ repo — era la voce aperta dal 2026-08-26, usata quattro volte nella sessione s
   - tester non eseguito (nessun test toccato);
   - 16 comandi di INDEX non nel manifest: task a parte.
 
+## Sicurezza e affidabilità — su `master`, 2026-12-22
+Da un'analisi del codice. Due commit: `9a73b09` (correzioni) ed `e902b1a` (PIN). CI verde.
+- [x] `/input` rifiuta le richieste dei browser (solo `POST`, senza `Origin`, `Host` locale)
+- [x] `/snapshot` non serve più un frame rimasto da prima di una pausa
+- [x] `adb` in background con timeout vero; versione in `/info`, registro e tray
+- [x] PIN di 6 cifre via rete, non dal cavo (server + app)
+- [x] Provato dal cavo sul tablet: nessun PIN, mouse preciso, ripresa con immagine
+- [ ] **PIN via Wi-Fi non provato dal vivo** (né i 401/429 del server, né la finestra del PIN
+      nell'app, né il menu del tray): serve `tools/setup-network.ps1 -TrustNetwork`, perché su
+      questo PC manca l'urlacl su 8080 e la rete è *Public*
+- [ ] Nuova release GitHub: la v1.1.0 non ha né PIN né correzioni. Server e APK vanno insieme
+- [ ] Ricompilare l'AAB prima del caricamento su Play: quello pronto è superato
+
 ## Bloccato da fuori
 - [nessun blocco esterno al momento]
 

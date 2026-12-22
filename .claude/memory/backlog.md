@@ -1,7 +1,7 @@
 ---
 type: backlog
 tags: [memory, backlog]
-updated: [YYYY-MM-DD]
+updated: 2026-12-22
 ---
 
 # Backlog
@@ -17,9 +17,10 @@ Funzionalità e idee a lungo termine. Prioritizzato pre-sprint → confluisce in
 - **Stima:** Piccola / Media / Grande
 
 ## Priorità
-- **Alta:** [per sprint successivo]
-- **Media:** [importanti non urgenti]
-- **Bassa:** [nice-to-have]
+Dall'analisi del 2026-12-22.
+- **Alta:** test del server .NET anche in CI (parsing di `/input`, `PinGate`, `LiveSettings`, `SettingsStore`); release automatica da tag con installer e zip.
+- **Media:** tastiera dal tablet; scelta della qualità nell'app; zoom con due dita; risoluzione del monitor virtuale adatta al tablet (parte a 800×600, da verificare se impostabile).
+- **Bassa:** H.264 con MediaCodec.
 
 ## Archiviato
 - [item in sprint o scartati]

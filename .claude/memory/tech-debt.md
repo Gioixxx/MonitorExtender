@@ -181,6 +181,22 @@ Registro debito tecnico con priorità. Aggiornato da /session-end. Origine spess
 - **Risoluzione:** mettere la scelta del modello in `models.json` (ConsoleClaude), oppure ripristinare i valori.
 - **Stato (2026-10-30):** tenuto e committato per decisione utente; il modello lo decide `models.json` di ConsoleClaude, come previsto da ConsoleClaude. `model` e `ollamaUrl` restano vuoti.
 
+### Il tasto del mouse può restare premuto se il cavo si stacca
+- **Priorità:** Media
+- **Area:** `InputInjector.cs`, `UsbLinkWatcher.cs`
+- **Data:** 2026-12-22
+- **Descrizione:** se il collegamento cade a metà trascinamento, il rilascio non arriva mai. Dedotto dal codice, non riprodotto.
+- **Impatto:** il PC resta con il tasto sinistro premuto.
+- **Risoluzione:** il server tiene i pulsanti premuti e li rilascia quando il collegamento cade.
+
+### La connessione sembra restare aperta con l'app in secondo piano
+- **Priorità:** Bassa
+- **Area:** `ViewerActivity.kt`
+- **Data:** 2026-12-22
+- **Descrizione:** in una prova sull'HONOR Pad 10 il registro segnava la disconnessione solo al ritorno nell'app, in un'altra subito. Non indagato; ipotesi: app congelata dal sistema.
+- **Impatto:** il PC forse continua a catturare mentre nessuno guarda.
+- **Risoluzione:** chiudere la chiamata OkHttp in `onStop` e verificare nel registro.
+
 ## Priorità
 - **Media:** il server .NET non ha alcun test automatico; manifest con stack non pertinenti; 16 comandi di INDEX da verificare; `memory-sync.json` modificato senza decisione.
 - **Bassa:** scrittura non atomica di `settings.json`; watchdog che non sblocca un thread fermo; riepilogo del registro che può non uscire; dimensione dell'exe di `dev-deploy.ps1`; `Log.Rotate` non gestisce `UnauthorizedAccessException`; `Bash(rtk git *)` in `settings.local.json:5` autorizza anche `push`, `reset --hard`, `clean -fd` (stringere a `rtk git status *`, `diff *`, `log *`); fuori dalla console non c'è nessun guard né circuit-breaker (scelta fatta, da dirlo all'utente); `post-commit.disabled` si può cancellare, ma prima verificare se `git_hook_present` guarda anche le varianti del nome.
