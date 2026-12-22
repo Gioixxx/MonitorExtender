@@ -189,6 +189,13 @@ Registro debito tecnico con priorità. Aggiornato da /session-end. Origine spess
 - **Impatto:** il PC resta con il tasto sinistro premuto.
 - **Risoluzione:** il server tiene i pulsanti premuti e li rilascia quando il collegamento cade.
 
+### L'indirizzo del portfolio è scritto in tre punti
+- **Priorità:** Bassa
+- **Area:** `strings.xml`, `TrayIcon.cs`, `installer/MonitorExtender.iss`
+- **Data:** 2026-12-22
+- **Impatto:** se cambia, vanno aggiornati tutti e tre; quelli dimenticati restano rotti.
+- **Risoluzione:** nessuna fonte comune tra app, server e installer: cercare l'URL nel repo.
+
 ## Priorità
 - **Media:** il server .NET non ha alcun test automatico; manifest con stack non pertinenti; 16 comandi di INDEX da verificare; `memory-sync.json` modificato senza decisione.
 - **Bassa:** scrittura non atomica di `settings.json`; watchdog che non sblocca un thread fermo; riepilogo del registro che può non uscire; dimensione dell'exe di `dev-deploy.ps1`; `Log.Rotate` non gestisce `UnauthorizedAccessException`; `Bash(rtk git *)` in `settings.local.json:5` autorizza anche `push`, `reset --hard`, `clean -fd` (stringere a `rtk git status *`, `diff *`, `log *`); fuori dalla console non c'è nessun guard né circuit-breaker (scelta fatta, da dirlo all'utente); `post-commit.disabled` si può cancellare, ma prima verificare se `git_hook_present` guarda anche le varianti del nome.

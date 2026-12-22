@@ -175,7 +175,8 @@ Da un'analisi del codice. Due commit: `9a73b09` (correzioni) ed `e902b1a` (PIN).
       `9d9cbbb`): installer, zip, APK; AAB ricompilato (`versionCode 3`)
 - [ ] Non provati: PIN via rete vera, menu del tray, pagine dell'installer dopo il benvenuto,
       installazione reale, un telefono fisico
-- [ ] Screenshot per il Play Store da rifare con la nuova schermata
+- [ ] **Prossimo sprint, prima del caricamento su Play:** rifare gli screenshot in `docs/store/`
+      (quelli del 2026-08-25 mostrano la schermata vecchia)
 - [ ] Da capire: durante le prove il server installato si è fermato una volta (nessun crash nel
       registro eventi; forse chiuso a mano). Con l'APK di release, al primo tentativo il video non
       risultava collegato; poi 6 volte su 6 sì

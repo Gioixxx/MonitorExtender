@@ -1,7 +1,7 @@
 ---
 type: conventions
 tags: [memory, conventions]
-updated: 2026-10-30
+updated: 2026-12-22
 ---
 
 # Convenzioni Locali
@@ -62,3 +62,13 @@ Pattern e regole specifiche del progetto. Workaround che generano debito → [[t
 - **Corollario:** se una prova sul campo non riesce a riprodurre il "prima", si scrive che non
   ci si è riusciti. Il keep-alive del 2026-09-07 è verificato solo nel verso positivo, ed è
   annotato così in [[decisions]].
+
+### L'APK di release si prova come app separata
+- **Contesto:** prima di pubblicare una release Android.
+- **Regola:** per il solo tempo della prova si aggiunge `applicationIdSuffix = ".reltest"` in
+  `android/app/build.gradle.kts`, si compila `assembleRelease`, si installa, si prova, si
+  disinstalla e si ripristina il file.
+- **Perché diverge:** la release passa da R8 e va provata, ma ha una firma diversa dalla debug:
+  installarla sopra obbligherebbe a disinstallare l'app in uso, perdendone i dati.
+- **Attenzione:** la compilazione di prova sovrascrive l'APK in `build/outputs`; copiare prima
+  quello da pubblicare in `dist/`.
