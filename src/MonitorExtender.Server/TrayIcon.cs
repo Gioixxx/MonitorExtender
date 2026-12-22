@@ -28,24 +28,27 @@ public sealed class TrayIcon : IDisposable
     private readonly LiveSettings _settings;
     private readonly FrameBroker _broker;
     private readonly UsbLinkWatcher? _usb;
+    private readonly PinGate _gate;
     private readonly Action _onExit;
 
     private readonly NotifyIcon _icon;
     private readonly ToolStripMenuItem _status;
     private readonly ToolStripMenuItem _compatibility;
     private readonly ToolStripMenuItem _screen;
+    private readonly ToolStripMenuItem _pin;
     private readonly System.Windows.Forms.Timer _refresh;
     private readonly Icon _activeIcon;
     private readonly Icon _idleIcon;
 
     private bool _showingActive;
 
-    public TrayIcon(StreamOptions options, LiveSettings settings, FrameBroker broker, UsbLinkWatcher? usb, Action onExit)
+    public TrayIcon(StreamOptions options, LiveSettings settings, FrameBroker broker, UsbLinkWatcher? usb, PinGate gate, Action onExit)
     {
         _options = options;
         _settings = settings;
         _broker = broker;
         _usb = usb;
+        _gate = gate;
         _onExit = onExit;
 
         _activeIcon = BuildIcon(Signal);
@@ -71,10 +74,15 @@ public sealed class TrayIcon : IDisposable
         _screen = new ToolStripMenuItem("Schermo");
         _screen.DropDownOpening += (_, _) => RebuildScreenMenu();
 
+        _pin = new ToolStripMenuItem($"PIN per il Wi-Fi: {_gate.Pin}");
+        _pin.Click += (_, _) => CopyPin();
+
         var menu = new ContextMenuStrip();
         menu.Items.Add(_status);
         menu.Items.Add(new ToolStripMenuItem($"Versione {AppVersion.Description}") { Enabled = false });
         menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add(_pin);
+        menu.Items.Add("Genera un nuovo PIN", null, (_, _) => RenewPin());
         menu.Items.Add("Apri la pagina di prova", null, (_, _) => OpenBrowser());
         menu.Items.Add("Copia l'indirizzo", null, (_, _) => CopyAddress());
         if (_usb != null) menu.Items.Add("Riattiva il cavo USB", null, (_, _) => _usb.LinkNow());
@@ -209,7 +217,28 @@ public sealed class TrayIcon : IDisposable
     /// al login successivo. Il salvataggio sta qui e non dentro LiveSettings perche' li' si
     /// scrive sotto lock, dal thread che serve le richieste HTTP.
     /// </summary>
-    private void Remember() => SettingsStore.Save(_settings.PreferredMonitorKey, _settings.PreferGdi);
+    private void Remember() =>
+        SettingsStore.Save(_settings.PreferredMonitorKey, _settings.PreferGdi, _gate.Pin);
+
+    private void RenewPin()
+    {
+        _gate.Renew();
+        _pin.Text = $"PIN per il Wi-Fi: {_gate.Pin}";
+        Remember();
+        _icon.ShowBalloonTip(4000, "Nuovo PIN", $"{_gate.Pin} — va reinserito sul tablet", ToolTipIcon.Info);
+    }
+
+    private void CopyPin()
+    {
+        try
+        {
+            Clipboard.SetText(_gate.Pin);
+        }
+        catch (ExternalException ex)
+        {
+            Log.Write($"[tray] copia negli appunti fallita: {ex.Message}");
+        }
+    }
 
     private void CopyAddress()
     {

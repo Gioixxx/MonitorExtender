@@ -51,6 +51,7 @@ da un browser qualsiasi.
 | Banda misurata | **36,8 Mbit/s** | 13,8 Mbit/s |
 | Qualità richiesta dall'app | nativa · 30 fps · q85 | 720p · 20 fps · q60 |
 | Comando del mouse | ✅ | ❌ |
+| PIN | non serve | 6 cifre |
 | Configurazione richiesta | debug USB attivo | `tools/setup-network.ps1` |
 | Funziona senza rete | ✅ | ❌ |
 
@@ -59,6 +60,13 @@ frame quando la qualità è alta. Per questo l'app chiede parametri diversi a se
 passa, e per questo il comando del mouse è **accettato solo da loopback**: trasmettere lo
 schermo è passivo, accettare input è un telecomando, e senza autenticazione chiunque sulla
 rete potrebbe cliccare al posto tuo.
+
+**Il PIN per il Wi-Fi.** Via rete `/`, `/stream` e `/snapshot` chiedono un PIN di 6 cifre, che
+trovi sul PC nel menu dell'icona (**PIN per il Wi-Fi**; con `--console` è stampato all'avvio).
+L'app lo chiede la prima volta e lo ricorda; il browser lo vuole come password, con un nome
+utente qualsiasi. Dopo 5 tentativi sbagliati l'indirizzo resta bloccato per 15 minuti, e
+**Genera un nuovo PIN** scollega chi usava il precedente. Il traffico resta HTTP in chiaro: il
+PIN ferma chi sta sulla stessa rete e prova a guardare, non chi la intercetta.
 
 ## Secondo schermo vero (opzionale)
 

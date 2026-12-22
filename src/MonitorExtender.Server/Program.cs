@@ -62,7 +62,10 @@ internal static class Program
         using var broker = new FrameBroker(settings);
         broker.Start();
 
-        using var server = new MjpegServer(options, settings, broker);
+        var gate = new PinGate(saved.Pin);
+        if (gate.Pin != saved.Pin) SettingsStore.Save(saved.Monitor, saved.PreferGdi, gate.Pin);
+
+        using var server = new MjpegServer(options, settings, broker, gate);
         try
         {
             server.Start();
@@ -88,6 +91,8 @@ internal static class Program
         if (usb == null) Log.Write("[usb] adb non trovato: il collegamento via cavo va attivato a mano");
 
         Announce(options, server, discovery, usb, headless);
+        // Solo a schermo, mai nel registro. Con l'icona il PIN si legge dal menu.
+        if (headless) Console.WriteLine($"PIN per il Wi-Fi: {gate.Pin}");
 
         using var shutdown = new CancellationTokenSource();
         var background = Task.WhenAll(
@@ -109,7 +114,7 @@ internal static class Program
         {
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            using var tray = new TrayIcon(options, settings, broker, usb, Application.Exit);
+            using var tray = new TrayIcon(options, settings, broker, usb, gate, Application.Exit);
             Application.Run();
 
             shutdown.Cancel();

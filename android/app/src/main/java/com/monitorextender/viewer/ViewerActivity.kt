@@ -19,10 +19,12 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resume
 
 /** Viewer nativo: legge lo stream MJPEG e lo disegna su una SurfaceView. */
 class ViewerActivity : ComponentActivity() {
@@ -156,6 +158,15 @@ class ViewerActivity : ComponentActivity() {
                 stream(backoff)
             } catch (e: CancellationException) {
                 throw e // uscita normale da onStop
+            } catch (_: PinRequiredException) {
+                // Ritentare da soli con lo stesso PIN porterebbe solo al blocco del server.
+                if (askPin()) continue
+                withContext(Dispatchers.Main) { finish() }
+                break
+            } catch (_: LockedOutException) {
+                showStatus(getString(R.string.pin_locked))
+                delay(LOCKED_RETRY_MS)
+                continue
             } catch (e: Exception) {
                 showStatus(getString(R.string.stream_error, e.message ?: e.javaClass.simpleName))
             }
@@ -165,6 +176,28 @@ class ViewerActivity : ComponentActivity() {
             showStatus(getString(R.string.reconnecting, wait / 1000.0))
             delay(wait)
         }
+    }
+
+    /** Falso se l'utente rinuncia. */
+    private suspend fun askPin(): Boolean = withContext(Dispatchers.Main) {
+        suspendCancellableCoroutine { continuation ->
+            val dialog = PinPrompt.show(
+                this@ViewerActivity,
+                onPin = { continuation.resume(true) },
+                onCancel = { continuation.resume(false) },
+            )
+            continuation.invokeOnCancellation { dialog.dismiss() }
+        }
+    }
+
+    private fun streamRequest(): Request {
+        val request = Request.Builder().url(url)
+        // Dal cavo il PIN non serve, e non c'e' motivo di mandarlo.
+        val overNetwork = input == null
+        PinStore.load(this)?.takeIf { overNetwork }?.let {
+            request.header("Authorization", PinStore.authorization(it))
+        }
+        return request.build()
     }
 
     /**
@@ -179,7 +212,9 @@ class ViewerActivity : ComponentActivity() {
      * tablet non fa in tempo a disegnare viene scartato subito invece di essere mostrato tardi.
      */
     private suspend fun stream(backoff: Backoff) = coroutineScope {
-        client.newCall(Request.Builder().url(url).build()).execute().use { response ->
+        client.newCall(streamRequest()).execute().use { response ->
+            if (response.code == 401) throw PinRequiredException()
+            if (response.code == 429) throw LockedOutException()
             if (!response.isSuccessful) throw java.io.IOException("HTTP ${response.code}")
 
             backoff.reset()
@@ -242,8 +277,13 @@ class ViewerActivity : ComponentActivity() {
         binding.status.visibility = if (message == null) View.GONE else View.VISIBLE
     }
 
+    private class PinRequiredException : java.io.IOException()
+
+    private class LockedOutException : java.io.IOException()
+
     private companion object {
         const val HINT_MS = 5000L
+        const val LOCKED_RETRY_MS = 60_000L
 
         /**
          * Tre bastano e servono tutti: uno in decodifica, uno in coda, uno in scrittura. Con due

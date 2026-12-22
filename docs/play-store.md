@@ -84,7 +84,7 @@ DUE MODI DI COLLEGARSI
 
 • Via cavo USB — molto più veloce e nitido, e l'unico che permette di comandare il mouse
   del PC dal touchscreen. Richiede il debug USB attivo sul tablet.
-• Via Wi-Fi — nessun cavo, PC e tablet sulla stessa rete. Solo visione.
+• Via Wi-Fi — nessun cavo, PC e tablet sulla stessa rete. Solo visione, protetta dal PIN mostrato sul PC.
 
 L'app trova il PC da sola: nella schermata iniziale ti dice quali collegamenti sono
 pronti e, se il cavo non lo è, quale comando eseguire sul computer.
@@ -149,7 +149,7 @@ TWO WAYS TO CONNECT
 
 • Over USB cable — much faster and sharper, and the only way to control the PC's mouse
   from the touchscreen. Requires USB debugging enabled on the tablet.
-• Over Wi-Fi — no cable, PC and tablet on the same network. Viewing only.
+• Over Wi-Fi — no cable, PC and tablet on the same network. Viewing only, protected by the PIN shown on the PC.
 
 The app finds the PC by itself: the first screen tells you which connections are ready
 and, when the cable is not, which command to run on the computer.

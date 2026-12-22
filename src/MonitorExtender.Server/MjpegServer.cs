@@ -24,10 +24,12 @@ public sealed class MjpegServer : IDisposable
     private readonly StreamOptions _options;
     private readonly LiveSettings _settings;
     private readonly FrameBroker _broker;
+    private readonly PinGate _gate;
     private HttpListener _listener = new();
 
-    public MjpegServer(StreamOptions options, LiveSettings settings, FrameBroker broker)
+    public MjpegServer(StreamOptions options, LiveSettings settings, FrameBroker broker, PinGate gate)
     {
+        _gate = gate;
         _options = options;
         _settings = settings;
         _broker = broker;
@@ -105,6 +107,11 @@ public sealed class MjpegServer : IDisposable
 
         try
         {
+            // Tutto cio' che mostra lo schermo vuole il PIN, a meno di arrivare dal cavo.
+            // /info resta aperto (non mostra immagini) e /input ha regole proprie, piu' strette.
+            if (path is "/" or "/index.html" or "/snapshot" or "/snapshot.jpg" or "/stream" && !Authorize(context))
+                return;
+
             switch (path)
             {
                 case "/":
@@ -144,6 +151,39 @@ public sealed class MjpegServer : IDisposable
         }
     }
 
+    /// <summary>
+    /// Il cavo (adb reverse) arriva da loopback e chiede un nome locale. Il secondo controllo
+    /// serve: senza, una pagina web con DNS rebinding aperta sul PC leggerebbe lo schermo.
+    /// </summary>
+    private static bool IsFromCable(HttpListenerRequest request) =>
+        request.RemoteEndPoint?.Address is { } remote && IPAddress.IsLoopback(remote)
+        && request.Url?.IsLoopback == true;
+
+    private bool Authorize(HttpListenerContext context)
+    {
+        if (IsFromCable(context.Request)) return true;
+
+        var client = context.Request.RemoteEndPoint?.Address ?? IPAddress.None;
+        var verdict = _gate.Check(client, context.Request.Headers["Authorization"]);
+        if (verdict == PinGate.Verdict.Allowed) return true;
+
+        if (verdict == PinGate.Verdict.Locked)
+        {
+            Log.Write($"[server] {client} bloccato: troppi PIN sbagliati");
+            context.Response.StatusCode = 429;
+            context.Response.Headers.Add("Retry-After", (PinGate.LockoutMs / 1000).ToString(CultureInfo.InvariantCulture));
+        }
+        else
+        {
+            if (verdict == PinGate.Verdict.Wrong) Log.Write($"[server] PIN sbagliato da {client}");
+            context.Response.StatusCode = 401;
+            context.Response.Headers.Add("WWW-Authenticate", "Basic realm=\"MonitorExtender\"");
+        }
+
+        context.Response.Close();
+        return false;
+    }
+
     private async Task WriteStreamAsync(HttpListenerContext context, CancellationToken token)
     {
         var response = context.Response;
@@ -157,6 +197,9 @@ public sealed class MjpegServer : IDisposable
         using var subscription = _broker.Subscribe();
         var output = response.OutputStream;
         long lastId = 0;
+        // Un PIN nuovo deve buttare fuori anche chi stava gia' guardando con quello vecchio.
+        var cable = IsFromCable(context.Request);
+        var pin = _gate.Pin;
 
         // Header, immagine e terminatore viaggiano in una sola scrittura. Con SendChunked ogni
         // WriteAsync diventa un chunk HTTP a se' — tre per frame, ognuno con la sua lunghezza
@@ -167,7 +210,7 @@ public sealed class MjpegServer : IDisposable
 
         try
         {
-            while (!token.IsCancellationRequested)
+            while (!token.IsCancellationRequested && (cable || _gate.Pin == pin))
             {
                 var frame = await _broker.NextFrameAsync().WaitAsync(token).ConfigureAwait(false);
                 if (frame.Id == lastId) continue;

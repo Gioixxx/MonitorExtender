@@ -4,7 +4,9 @@ import android.annotation.SuppressLint
 import android.graphics.Color
 import android.os.Bundle
 import android.view.WindowManager
+import android.webkit.HttpAuthHandler
 import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -40,12 +42,34 @@ class WebViewerActivity : ComponentActivity() {
             settings.useWideViewPort = true
             settings.cacheMode = android.webkit.WebSettings.LOAD_NO_CACHE
         }
+        webView.webViewClient = object : WebViewClient() {
+            override fun onReceivedHttpAuthRequest(
+                view: WebView, handler: HttpAuthHandler, host: String, realm: String,
+            ) = answerWithPin(handler)
+        }
         setContentView(webView)
         WindowInsetsControllerCompat(window, webView).apply {
             hide(WindowInsetsCompat.Type.systemBars())
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
         webView.loadUrl(url)
+    }
+
+    private fun answerWithPin(handler: HttpAuthHandler) {
+        // Falso dal secondo giro: le credenziali gia' mandate sono state rifiutate.
+        val saved = PinStore.load(this)?.takeIf { handler.useHttpAuthUsernamePassword() }
+        if (saved != null) {
+            handler.proceed(PinStore.USER, saved)
+            return
+        }
+        PinPrompt.show(
+            this,
+            onPin = { handler.proceed(PinStore.USER, it) },
+            onCancel = {
+                handler.cancel()
+                finish()
+            },
+        )
     }
 
     override fun onDestroy() {

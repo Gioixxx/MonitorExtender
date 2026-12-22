@@ -7,6 +7,9 @@ seguono il [versionamento semantico](https://semver.org/lang/it/).
 
 ### Server Windows
 
+- **Sicurezza, cambia il comportamento:** via rete lo schermo si vede solo con un PIN di 6 cifre
+  (menu dell'icona → **PIN per il Wi-Fi**). Dal cavo USB non serve. Le versioni precedenti dell'app
+  non si collegano più via Wi-Fi: vanno aggiornate insieme al server.
 - **Sicurezza:** una pagina web aperta nel browser del PC non può più comandare il mouse: `/input`
   accetta solo `POST` senza `Origin` e rivolti a un nome locale. L'app Android non cambia.
 - `/snapshot` non restituisce più un'immagine rimasta da prima di una pausa.
