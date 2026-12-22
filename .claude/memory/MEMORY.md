@@ -35,6 +35,8 @@ Dal 2026-10-30 la libreria di riferimento è ConsoleClaude (`.claude/consoleclau
 - `.claude/memory/adr.md` — [[adr]] — ADR formali
 
 ## Segnalibri critici
+- **Ultima release: v1.3.0** (2026-12-22). Ogni modifica al viewer va provata anche **uscendo** dal
+  video e controllando nel registro `client disconnesso`: vedi [[decisions]].
 - **Via rete serve il PIN, dal cavo no** (dal 2026-12-22): `/`, `/stream`, `/snapshot`. Il PIN è
   nel menu del tray. Server e app vanno aggiornati insieme. Vedi [[decisions]].
 - **Contratto `/stream`:** `multipart/x-mixed-replace; boundary=frame`, ogni parte con

@@ -166,6 +166,20 @@ Da un'analisi del codice. Due commit: `9a73b09` (correzioni) ed `e902b1a` (PIN).
 - [x] AAB ricompilato (`versionCode 2`, `versionName 1.2.0`), pronto per Play
 - [ ] Installer e APK di release della 1.2.0 non provati su una macchina / un dispositivo
 
+## Schermata iniziale, test e release 1.3.0 — 2026-12-22
+- [x] Nuova schermata iniziale nell'app, firma dell'autore (portfolio, GitHub) anche nel menu del
+      tray, immagini dell'installer (`tools/make-installer-art.py`)
+- [x] Giro di test: trovato e corretto il video lasciato aperto uscendo (presente fino alla 1.2.0),
+      più pannello indirizzo, indirizzi non validi e secondo avvio silenzioso
+- [x] Release [v1.3.0](https://github.com/Gioixxx/MonitorExtender/releases/tag/v1.3.0) (commit
+      `9d9cbbb`): installer, zip, APK; AAB ricompilato (`versionCode 3`)
+- [ ] Non provati: PIN via rete vera, menu del tray, pagine dell'installer dopo il benvenuto,
+      installazione reale, un telefono fisico
+- [ ] Screenshot per il Play Store da rifare con la nuova schermata
+- [ ] Da capire: durante le prove il server installato si è fermato una volta (nessun crash nel
+      registro eventi; forse chiuso a mano). Con l'APK di release, al primo tentativo il video non
+      risultava collegato; poi 6 volte su 6 sì
+
 ## Bloccato da fuori
 - [nessun blocco esterno al momento]
 

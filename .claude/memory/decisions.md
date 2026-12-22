@@ -797,3 +797,16 @@ Registro scelte tecniche con motivazioni.
 - **Non verificato:** il caso dello schermo davvero immobile.
 - **Impatto:** `FrameBroker.cs`.
 
+### Annullare la coroutine non chiude lo stream: si annulla la chiamata
+- **Data:** 2026-12-22
+- **Decisione:** `ViewerActivity` tiene la `Call` OkHttp dello stream e la annulla in `onStop`.
+- **Perché:** la lettura è bloccante; con la sola `Job.cancel()` la connessione restava aperta e il
+  PC continuava a catturare (riprodotto 3 volte su 3, fino alla 1.2.0).
+- **Come verificarlo:** nel registro del server deve comparire `client disconnesso` uscendo dal
+  video, **senza** chiudere l'app a forza.
+
+### Schermata iniziale: blu da selezione ingresso, firma in fondo
+- **Data:** 2026-12-22
+- **Decisione:** fondo `#1F3A93`, ambra `#FFC857` solo per ciò che è collegato o toccabile,
+  Bricolage Grotesque (OFL), layout a due colonne da 900 dp. Firma «Gioele Mantello» con portfolio
+  e GitHub, scelta dall'utente. Lo stesso disegno per l'installer.
