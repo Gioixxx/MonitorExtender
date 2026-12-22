@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% if page.title and page.title != site.title %}{{ page.title }} — {% endif %}{{ site.title }}</title>
+<meta name="description" content="{{ site.description }}">
+<meta property="og:title" content="{{ site.title }}">
+<meta property="og:description" content="{{ site.description }}">
+<meta property="og:image" content="{{ site.url }}{{ site.baseurl }}/store/social-preview-1280x640.png">
+<link rel="icon" href="{{ site.baseurl }}/assets/icon.png">
+<link rel="stylesheet" href="{{ site.baseurl }}/assets/site.css">
+</head>
+<body>
+<header class="bar">
+  <a class="brand" href="{{ site.baseurl }}/">MonitorExtender</a>
+  <nav>
+    <a href="{{ site.baseurl }}/privacy">Privacy</a>
+    <a href="https://github.com/Gioixxx/MonitorExtender">Codice</a>
+  </nav>
+</header>
+<main>
+{{ content }}
+</main>
+<footer>
+  <p>Sviluppata da <strong>Gioele Mantello</strong></p>
+  <nav>
+    <a href="https://gioixxx.github.io/Cv_PortFolio/">Portfolio e CV</a>
+    <a href="https://github.com/Gioixxx">GitHub</a>
+  </nav>
+</footer>
+</body>
+</html>

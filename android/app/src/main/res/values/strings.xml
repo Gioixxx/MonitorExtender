@@ -1,6 +1,6 @@
 <resources>
     <string name="app_name">MonitorExtender</string>
-    <string name="tagline">Il tablet diventa un secondo monitor del PC.</string>
+    <string name="tagline">Lo schermo del PC, sul tablet.</string>
     <string name="art_description">Una finestra trascinata dal monitor del PC al tablet</string>
     <string name="connect_usb">Connetti col cavo</string>
     <string name="connect_wifi">Connetti via Wi-Fi</string>

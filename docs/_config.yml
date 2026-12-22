@@ -1,3 +1,7 @@
-theme: jekyll-theme-cayman
 title: MonitorExtender
-description: Trasforma un tablet Android nello schermo di un PC Windows, via cavo USB o via Wi-Fi.
+description: Lo schermo del tuo PC Windows su un tablet Android, via cavo USB o Wi-Fi.
+url: https://gioixxx.github.io
+baseurl: /MonitorExtender
+# Appunti di pubblicazione: stanno nel repository, non sul sito.
+exclude:
+  - play-store.md

@@ -65,17 +65,16 @@ Il tuo tablet diventa lo schermo del PC, via cavo USB o Wi-Fi.
 
 ### Descrizione completa
 
-> Il primo paragrafo chiarisce subito che duplica lo schermo invece di aggiungerne uno: è la
+> Il primo paragrafo chiarisce subito che di base duplica lo schermo invece di aggiungerne uno: è la
 > cosa che genera più recensioni negative se la si scopre dopo l'installazione.
 
 ```
 MonitorExtender mostra sul tuo tablet lo schermo di un PC Windows, e ti permette di
 comandarne il mouse dal touchscreen.
 
-IMPORTANTE: l'app DUPLICA lo schermo del PC, non ne aggiunge uno secondo. Vedrai lo
-stesso desktop che c'è sul computer, non una scrivania indipendente. È pensata per usare
-un tablet come schermo di un mini PC, oppure per tenere il computer sott'occhio da
-un'altra postazione.
+IMPORTANTE: di base l'app DUPLICA lo schermo del PC: vedi lo stesso desktop che c'è sul
+computer. Per usare il tablet come secondo monitor serve un componente opzionale, un driver
+di terze parti (Virtual Display Driver) che l'installer del PC può includere.
 
 Serve un programma gratuito e open source da installare sul PC Windows, scaricabile da
 github.com/Gioixxx/MonitorExtender
@@ -137,10 +136,9 @@ Full description:
 MonitorExtender shows a Windows PC's screen on your tablet, and lets you control the
 PC's mouse from the touchscreen.
 
-IMPORTANT: this app MIRRORS the PC screen, it does not add a second one. You will see
-the same desktop that is on the computer, not an independent workspace. It is meant for
-using a tablet as the screen of a mini PC, or for keeping an eye on a computer from
-another desk.
+IMPORTANT: by default this app MIRRORS the PC screen: you see the same desktop that is on
+the computer. Using the tablet as a second monitor requires an optional third-party driver
+(Virtual Display Driver), which the PC installer can include.
 
 It requires a free, open source companion program on the Windows PC, available at
 github.com/Gioixxx/MonitorExtender
@@ -199,8 +197,8 @@ Play chiede di dichiarare cosa raccogli. Le risposte per questa app:
 | I dati sono criptati in transito? | Non applicabile — nessun dato raccolto |
 | Gli utenti possono chiedere la cancellazione dei dati? | Non applicabile |
 
-L'ultimo indirizzo digitato resta nelle preferenze locali e **non** conta come raccolta: non
-lascia il dispositivo.
+L'ultimo indirizzo e il PIN del PC restano nelle preferenze locali; il PIN viene inviato solo al
+computer dell'utente. Nessuno dei due arriva allo sviluppatore o a terzi.
 
 ## 4. Classificazione dei contenuti
 
@@ -210,22 +208,20 @@ Esito atteso: **PEGI 3 / Everyone**.
 
 ## 5. Materiali grafici
 
-Icona e immagine in evidenza: `tools/store-assets.ps1`. Screenshot dal dispositivo:
-`tools/store-assets.ps1 -Screenshots` (cattura nativa del tablet, 16:10). Play Console
-accetta solo 16:9 o 9:16: i file `play-*.png` sono gli originali riquadrati a **2880×1620**.
-
 | Slot Play Console | File in `docs/store/` |
 |---|---|
-| Icona app (512×512, max 1 MB) | `icon-512.png` |
+| Icona app (512×512) | `icon-512.png` |
 | Immagine in primo piano (1024×500) | `feature-1024x500.png` |
-| Screenshot cellulari (2–8, 16:9) | `play-phone-01.png`, `play-phone-02.png` |
-| Screenshot tablet 7" | `play-tablet7-01.png`, `play-tablet7-02.png` |
-| Screenshot tablet 10" | `play-tablet10-01.png`, `play-tablet10-02.png` |
+| Screenshot cellulari | `play-phone-*.png` (1080×1920 e 1920×1080) |
+| Screenshot tablet 7" | `play-tablet7-*.png` (1920×1080) |
+| Screenshot tablet 10" | `play-tablet10-*.png` (2560×1440) |
+| Video (URL YouTube) | `promo-1080p.mp4`, da caricare su YouTube **[tu]** |
 
-Non caricare `screenshot-01-*.png` / `screenshot-02-*.png`: sono 2560×1600 (16:10) e lo store
-li rifiuta. Per la promozione a pagamento servono almeno 4 screenshot con 1080 px su ogni lato:
-oggi ne abbiamo 2. Per arrivarci, cattura altre due schermate dal tablet e riquadrale allo stesso
-modo (2880×1620).
+L'immagine in primo piano si rigenera con `python tools/make-store-art.py`; **non** con
+`tools/store-assets.ps1`, che ha ancora la grafica vecchia. Il video si rimonta con
+`tools/make-promo-video.py` da una registrazione del tablet. Gli screenshot sono catturati sul
+tablet con `wm size` sui tre formati, su un desktop dimostrativo; nelle schermate dell'app la barra
+di stato è coperta col colore di fondo.
 
 ---
 
