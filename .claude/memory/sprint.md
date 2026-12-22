@@ -161,8 +161,10 @@ Da un'analisi del codice. Due commit: `9a73b09` (correzioni) ed `e902b1a` (PIN).
 - [ ] **PIN via Wi-Fi non provato dal vivo** (né i 401/429 del server, né la finestra del PIN
       nell'app, né il menu del tray): serve `tools/setup-network.ps1 -TrustNetwork`, perché su
       questo PC manca l'urlacl su 8080 e la rete è *Public*
-- [ ] Nuova release GitHub: la v1.1.0 non ha né PIN né correzioni. Server e APK vanno insieme
-- [ ] Ricompilare l'AAB prima del caricamento su Play: quello pronto è superato
+- [x] Release [v1.2.0](https://github.com/Gioixxx/MonitorExtender/releases/tag/v1.2.0) del
+      2026-12-22 (commit `230984f`): installer, zip e, per la prima volta, APK firmato
+- [x] AAB ricompilato (`versionCode 2`, `versionName 1.2.0`), pronto per Play
+- [ ] Installer e APK di release della 1.2.0 non provati su una macchina / un dispositivo
 
 ## Bloccato da fuori
 - [nessun blocco esterno al momento]
