@@ -18,7 +18,7 @@
 AppId={{42F6590E-F2EA-42AD-B434-B2E3CC06E09A}
 AppName=MonitorExtender
 AppVersion={#MyAppVersion}
-AppPublisher=Giuseppe Mantello
+AppPublisher=Gioele Mantello
 AppPublisherURL=https://github.com/Gioixxx/MonitorExtender
 DefaultDirName={localappdata}\MonitorExtender
 DefaultGroupName=MonitorExtender
@@ -37,6 +37,11 @@ Compression=lzma2
 SolidCompression=yes
 LicenseFile=..\LICENSE
 SetupIconFile=..\src\MonitorExtender.Server\icon.ico
+; Stesso disegno dell'app Android: si rigenerano con tools\make-installer-art.py.
+WizardImageFile=art\wizard-164.bmp,art\wizard-246.bmp,art\wizard-328.bmp
+WizardSmallImageFile=art\small-55.bmp,art\small-83.bmp,art\small-110.bmp,art\small-138.bmp
+; Inno 6 la salta per default, ed e' la pagina in cui l'immagine grande si vede per prima.
+DisableWelcomePage=no
 ; Gestisce da solo l'eseguibile bloccato da un'istanza gia' in esecuzione, sia
 ; nell'installazione/aggiornamento sia nella disinstallazione.
 CloseApplications=yes
@@ -73,6 +78,8 @@ Filename: "{app}\MonitorExtender.Server.exe"; Description: "Avvia MonitorExtende
 ; "Installa" nella sua finestra. WorkingDir e' necessario perche' l'app legge Dependencies\
 ; e SignedDrivers\ come percorsi relativi alla propria cartella.
 Filename: "{app}\thirdparty\vdd\VDD Control.exe"; WorkingDir: "{app}\thirdparty\vdd"; Description: "Apri Virtual Driver Control per installare il secondo schermo (clicca ""Installa"" nella sua finestra)"; Tasks: vdd; Flags: postinstall nowait skipifsilent
+; Deselezionata: aprire il browser senza che sia stato chiesto sarebbe invadente.
+Filename: "https://gioixxx.github.io/Cv_PortFolio/"; Description: "Visita il portfolio di Gioele Mantello, che ha sviluppato MonitorExtender"; Flags: shellexec postinstall nowait skipifsilent unchecked
 
 [UninstallRun]
 ; Idempotenti entrambi: si possono richiamare sempre, a prescindere da quali caselle

@@ -32,6 +32,9 @@ public sealed class TrayIcon : IDisposable
     private readonly Action _onExit;
 
     private readonly NotifyIcon _icon;
+    private const string PortfolioUrl = "https://gioixxx.github.io/Cv_PortFolio/";
+    private const string GitHubUrl = "https://github.com/Gioixxx";
+
     private readonly ToolStripMenuItem _status;
     private readonly ToolStripMenuItem _compatibility;
     private readonly ToolStripMenuItem _screen;
@@ -95,6 +98,7 @@ public sealed class TrayIcon : IDisposable
             menu.Items.Add("Apri Virtual Driver Control", null, (_, _) => OpenVirtualDriverControl());
         menu.Items.Add("Apri il registro", null, (_, _) => OpenLog());
         menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add(BuildAuthorMenu());
         menu.Items.Add("Esci", null, (_, _) => _onExit());
 
         _icon = new NotifyIcon
@@ -110,6 +114,15 @@ public sealed class TrayIcon : IDisposable
         _refresh.Tick += (_, _) => Refresh();
         _refresh.Start();
         Refresh();
+    }
+
+    /// <summary>La firma: chi ha fatto il programma e dove trovarlo, come nell'app Android.</summary>
+    private static ToolStripMenuItem BuildAuthorMenu()
+    {
+        var author = new ToolStripMenuItem("Sviluppata da Gioele Mantello");
+        author.DropDownItems.Add("Portfolio e CV", null, (_, _) => Start(PortfolioUrl));
+        author.DropDownItems.Add("GitHub", null, (_, _) => Start(GitHubUrl));
+        return author;
     }
 
     private void Refresh()
