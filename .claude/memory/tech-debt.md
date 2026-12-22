@@ -1,7 +1,7 @@
 ---
 type: tech-debt
 tags: [memory, tech-debt]
-updated: 2026-10-30
+updated: 2026-12-22
 ---
 
 # Tech Debt
@@ -153,14 +153,23 @@ Registro debito tecnico con priorità. Aggiornato da /session-end. Origine spess
 - **Impatto:** costo di token a ogni turno di ogni Dot; nessuna regola .NET nel contesto.
 - **Risoluzione:** reinstallare gli stack dalla console. Decidere se serve uno stack .NET (oggi non c'è nel manifest).
 
-### Comandi di progetto con nomi uguali a quelli di ConsoleClaude
+### 16 comandi di INDEX assenti dal manifest di ConsoleClaude
 - **Priorità:** Media
 - **Area:** `.claude/commands/`, `.claude/consoleclaude/INDEX.md`
 - **Data:** 2026-10-30
-- **Descrizione:** in T-0002 tolti 7 comandi solo di claude-libs (`lib-init`, `lib-new`, `lib-score`, `memory-write`, `multi-agent`, `stack-audit`, `vault`) e i 5 comandi con nome di ConsoleClaude ma contenuto di claude-libs (`lib-doctor`, `session-start`, `token-cost`, `style-check`, `context-prune`). I 5 non sono ancora reinstallati: `/session-start`, `/lib-doctor`, `/token-cost`, `/context-prune` sono citati in `.claude/commands/handoff.md:62`, `.claude/consoleclaude/INDEX.md:13`, `enforcement-hooks.md:27`, `token-economics.md:19`, `llm-provider.md:49`. Restano 16 comandi di INDEX non presenti nel manifest (`commit`, `handoff`, `review`, `test`, `sprint`, `session-end`, ecc.): probabilmente sono le versioni di claude-libs, non verificato quale prevalga.
-- **Perché rimandato:** la reinstallazione la fa l'utente dalla console. I 16 restano fuori ambito di T-0002.
-- **Impatto:** riferimenti scoperti; comportamento dei comandi diverso da quello atteso.
-- **Risoluzione:** reinstallare o aggiornare la libreria dalla console, poi commit C8 con i 5 file e `manifest.json`. Se non ricompaiono, decidere in modo esplicito tra rinvio e cancellazione. Per i 16: task a parte, confronto con la console.
+- **Descrizione:** 16 comandi citati in INDEX (`commit`, `handoff`, `review`, `test`, `sprint`, `session-end`, ecc.) non sono nel manifest: probabilmente sono le versioni di claude-libs, non verificato quale prevalga.
+- **Perché rimandato:** fuori ambito di T-0002.
+- **Impatto:** comportamento dei comandi forse diverso da quello atteso.
+- **Risoluzione:** task a parte, confronto con la console.
+
+### `Log.Rotate` e `UnauthorizedAccessException`
+- **Priorità:** Bassa
+- **Area:** `src/MonitorExtender.Server/Log.cs`
+- **Data:** 2026-12-22
+- **Descrizione:** `Rotate` intercetta solo `IOException`. Un `UnauthorizedAccessException` da `File.Delete`/`File.Move` arriva a `Emit`, che chiude il writer senza impostare `_nextRotateTicks`: la rotazione viene ritentata a ogni riga. Trovato con `/dotnet-check`, non riprodotto.
+- **Perché rimandato:** caso raro (`server.log.1` in sola lettura o senza permessi).
+- **Impatto:** il registro cresce oltre 1 MB, con riaperture del file a ogni riga.
+- **Risoluzione:** `catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)` in `Rotate`.
 
 ### `memory-sync.json` modificato senza decisione
 - **Priorità:** Media
@@ -173,11 +182,12 @@ Registro debito tecnico con priorità. Aggiornato da /session-end. Origine spess
 - **Stato (2026-10-30):** tenuto e committato per decisione utente; il modello lo decide `models.json` di ConsoleClaude, come previsto da ConsoleClaude. `model` e `ollamaUrl` restano vuoti.
 
 ## Priorità
-- **Alta:** registro di claude-libs che contiene MonitorExtender (riga 5 di `C:\Users\Gioix\.claude\claude-libs-projects.txt`, fuori dal repo). Un `install.ps1 -UpdateProject -All` ricrea junction, hook e regione di CLAUDE.md. Azione dell'utente.
-- **Media:** il server .NET non ha alcun test automatico; manifest con stack non pertinenti; comandi di progetto con nomi di ConsoleClaude (5 da reinstallare, 16 da verificare); `memory-sync.json` modificato senza decisione.
-- **Bassa:** scrittura non atomica di `settings.json`; watchdog che non sblocca un thread fermo; riepilogo del registro che può non uscire; dimensione dell'exe di `dev-deploy.ps1`; `Bash(rtk git *)` in `settings.local.json:5` autorizza anche `push`, `reset --hard`, `clean -fd` (stringere a `rtk git status *`, `diff *`, `log *`); fuori dalla console non c'è nessun guard né circuit-breaker (scelta fatta, da dirlo all'utente); `post-commit.disabled` si può cancellare, ma prima verificare se `git_hook_present` guarda anche le varianti del nome.
+- **Media:** il server .NET non ha alcun test automatico; manifest con stack non pertinenti; 16 comandi di INDEX da verificare; `memory-sync.json` modificato senza decisione.
+- **Bassa:** scrittura non atomica di `settings.json`; watchdog che non sblocca un thread fermo; riepilogo del registro che può non uscire; dimensione dell'exe di `dev-deploy.ps1`; `Log.Rotate` non gestisce `UnauthorizedAccessException`; `Bash(rtk git *)` in `settings.local.json:5` autorizza anche `push`, `reset --hard`, `clean -fd` (stringere a `rtk git status *`, `diff *`, `log *`); fuori dalla console non c'è nessun guard né circuit-breaker (scelta fatta, da dirlo all'utente); `post-commit.disabled` si può cancellare, ma prima verificare se `git_hook_present` guarda anche le varianti del nome.
 
 ## Archiviato
+- **2026-12-22 — MonitorExtender nel registro di claude-libs.** Tolta la riga da `claude-libs-projects.txt` (copia `.bak-20261222` accanto).
+- **2026-12-22 — 5 comandi da reinstallare.** Reinstallati dalla console, commit `6434245`.
 - **2026-10-30 — Hook post-commit di memory-sync della vecchia libreria.** Risolto in T-0002. Correzione allo stato sbagliato di T-0001: il hook non era disattivato durante T-0001, era attivo; i commit di T-0001 sono partiti con il hook acceso. Rinominato in `.git/hooks/post-commit.disabled` in T-0002 (decisione utente). `.claude/memory-sync-runner.sh` tolto dal repo (commit 84add58).
 - **2026-10-30 — `.claude/settings.json` con hook di claude-libs.** Risolto in T-0002: file tolto (commit d3cde85). Le 3 righe `ensure-ollama.ps1` in `.claude/settings.local.json` (ignorato) sono tolte. Gli hook di ConsoleClaude si verificano in una sessione nuova (Fase 9, aperta).
 - **2026-10-30 — `write-dotnet` e `dotnet-check` legati alla junction `.claude/libs/`.** Risolto in T-0002 (commit 89ddd15): skill riscritta (circa 28 righe) e comando corto, senza `.claude/libs`. Junction rimossa con `rmdir` senza `/s`; clone intatto, 672 file. Vedi `decisions.md`.

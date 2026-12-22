@@ -1,7 +1,7 @@
 ---
 type: sprint
 tags: [memory, sprint]
-updated: 2026-10-30
+updated: 2026-12-22
 ---
 
 # Sprint Corrente
@@ -145,10 +145,9 @@ repo — era la voce aperta dal 2026-08-26, usata quattro volte nella sessione s
 
 ## Task in corso — T-0002, residui di claude-libs (2026-10-30)
 - **Fatto (commit: 84add58, d3cde85, e494254, b91624e, 89ddd15, 9349ccc, 567d29f; `session-log.md` da committare):** `post-commit` rinominato in `post-commit.disabled`; tolti dal repo `memory-sync-runner.sh`, `settings.json`, `session-log.md` (solo indice), `ralph/`, 7 comandi `lib-*`/`multi-agent`/`vault`, `.vibekit/circuit-breaker.conf`; junction `.claude/libs` rimossa (clone intatto, 672 file); `write-dotnet` e `dotnet-check` riscritti senza `.claude/libs`; `workspace.json` ridotto a `name` e `stack`; `.gitignore` ripulito; `settings.local.json` senza le 3 righe di claude-libs.
+- **Chiuso il 2026-12-22:** 5 comandi reinstallati e committati con l'aggiornamento della libreria (C8, `6434245`); MonitorExtender tolto da `claude-libs-projects.txt` (copia: `.bak-20261222`); `/dotnet-check` su `Log.cs` eseguito.
 - **Aperto:**
-  - registro `claude-libs-projects.txt` riga 5 (utente, fuori dal repo): finché c'è, un `-All` può ricreare junction e hook (Alta);
-  - reinstallare dalla console i 5 comandi ConsoleClaude, poi commit C8;
-  - Fase 9 (verifica in sessione nuova: hook di ConsoleClaude attivi, `/dotnet-check` su `Log.cs`): non eseguita;
+  - Fase 9, solo la parte sugli hook di ConsoleClaude: non verificata;
   - tester non eseguito (nessun test toccato);
   - 16 comandi di INDEX non nel manifest: task a parte.
 
